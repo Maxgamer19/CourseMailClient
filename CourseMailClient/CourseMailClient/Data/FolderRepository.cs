@@ -1,0 +1,73 @@
+using CourseMailClient.Models;
+using Microsoft.Data.Sqlite;
+
+namespace CourseMailClient.Data;
+
+public class FolderRepository
+{
+    private readonly DatabaseManager db;
+
+    public FolderRepository(DatabaseManager db)
+    {
+        this.db = db;
+    }
+
+    public List<Folder> GetByAccount(int accountId)
+    {
+        using var connection = db.OpenConnection();
+        using var reader = connection.Command(@"
+            SELECT * FROM Folders
+            WHERE AccountId = $accountId
+            ORDER BY CASE Type
+                WHEN 'Inbox' THEN 0 WHEN 'Drafts' THEN 1 WHEN 'Sent' THEN 2
+                WHEN 'Trash' THEN 4 ELSE 3 END, Name")
+            .With("$accountId", accountId)
+            .ExecuteReader();
+
+        var result = new List<Folder>();
+        while (reader.Read())
+            result.Add(ReadFolder(reader));
+        return result;
+    }
+
+    public Folder GetByType(int accountId, FolderType type)
+    {
+        using var connection = db.OpenConnection();
+        using var reader = connection.Command(
+                "SELECT * FROM Folders WHERE AccountId = $accountId AND Type = $type LIMIT 1")
+            .With("$accountId", accountId)
+            .With("$type", type.ToString())
+            .ExecuteReader();
+
+        return reader.Read() ? ReadFolder(reader) : null;
+    }
+
+    public int Insert(Folder folder, SqliteConnection connection, SqliteTransaction transaction)
+    {
+        return connection.Command(
+                "INSERT INTO Folders (AccountId, Name, Type) VALUES ($accountId, $name, $type)", transaction)
+            .With("$accountId", folder.AccountId)
+            .With("$name", folder.Name)
+            .With("$type", folder.Type.ToString())
+            .InsertAndGetId();
+    }
+
+    public void CreateSystemFolders(int accountId, SqliteConnection connection, SqliteTransaction transaction)
+    {
+        Insert(new Folder { AccountId = accountId, Name = "Вхідні", Type = FolderType.Inbox }, connection, transaction);
+        Insert(new Folder { AccountId = accountId, Name = "Надіслані", Type = FolderType.Sent }, connection, transaction);
+        Insert(new Folder { AccountId = accountId, Name = "Чернетки", Type = FolderType.Drafts }, connection, transaction);
+        Insert(new Folder { AccountId = accountId, Name = "Кошик", Type = FolderType.Trash }, connection, transaction);
+    }
+
+    private static Folder ReadFolder(SqliteDataReader reader)
+    {
+        return new Folder
+        {
+            Id = reader.GetInt32(reader.GetOrdinal("Id")),
+            AccountId = reader.GetInt32(reader.GetOrdinal("AccountId")),
+            Name = reader.GetStringOrEmpty("Name"),
+            Type = Enum.Parse<FolderType>(reader.GetStringOrEmpty("Type"))
+        };
+    }
+}
