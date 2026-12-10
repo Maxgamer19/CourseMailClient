@@ -17,11 +17,18 @@ public static class CompositionRoot
 
         var attachmentService = new AttachmentService(AppPaths.AttachmentsDir);
 
+        IMessageSender sender = new SmtpMessageSender();
+        sender = new SignatureDecorator(sender);
+        sender = new AttachmentLimitDecorator(sender, AttachmentService.MaxTotalSize);
+        sender = new DefaultSubjectDecorator(sender);
+        sender = new SentFolderDecorator(sender, messageRepository, folderRepository);
+        sender = new LoggingDecorator(sender, AppPaths.SendLogFile);
+
         var bus = new ServiceBus();
         bus.Register<IAccountService>(new AccountService(db, accountRepository, folderRepository));
         bus.Register<IAutoConfigService>(new AutoConfigService());
         bus.Register<IMailReceiveService>(new MailReceiveService(messageRepository, folderRepository, attachmentService));
-        bus.Register<IMailSendService>(new MailSendService(new SmtpMessageSender(), messageRepository, folderRepository));
+        bus.Register<IMailSendService>(new MailSendService(sender));
         bus.Register<IAttachmentService>(attachmentService);
         bus.Register<IMessageOrganizerService>(new MessageOrganizerService(messageRepository, folderRepository));
         return bus;

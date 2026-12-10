@@ -5,6 +5,8 @@ namespace CourseMailClient.Services;
 
 public class AttachmentService : IAttachmentService
 {
+    public const long MaxTotalSize = 25L * 1024 * 1024;
+
     private static readonly char[] ForbiddenChars =
         Path.GetInvalidFileNameChars().Concat(new[] { '\\', '/', ':', '*', '?', '"', '<', '>', '|' }).Distinct().ToArray();
 
