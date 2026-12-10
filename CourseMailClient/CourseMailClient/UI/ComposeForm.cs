@@ -1,5 +1,6 @@
 using CourseMailClient.Core;
 using CourseMailClient.Mail;
+using CourseMailClient.Mail.Sending;
 using CourseMailClient.Models;
 using CourseMailClient.Services;
 
@@ -10,6 +11,7 @@ public class ComposeForm : Form
     private readonly Account account;
     private readonly IAccountService accountService;
     private readonly IMailSendService sendService;
+    private readonly IAttachmentService attachmentService;
 
     private readonly TextBox toBox = new() { Dock = DockStyle.Fill };
     private readonly TextBox ccBox = new() { Dock = DockStyle.Fill };
@@ -22,6 +24,7 @@ public class ComposeForm : Form
         AcceptsReturn = true,
         AcceptsTab = true
     };
+    private readonly ListBox attachmentList = new() { Dock = DockStyle.Fill };
     private readonly Button sendButton = new() { Text = "Надіслати", AutoSize = true };
     private readonly Label statusLabel = new() { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0) };
 
@@ -30,9 +33,10 @@ public class ComposeForm : Form
         this.account = account;
         accountService = bus.Resolve<IAccountService>();
         sendService = bus.Resolve<IMailSendService>();
+        attachmentService = bus.Resolve<IAttachmentService>();
 
         Text = "Новий лист";
-        Size = new Size(760, 560);
+        Size = new Size(760, 620);
         StartPosition = FormStartPosition.CenterParent;
 
         BuildLayout();
@@ -49,6 +53,23 @@ public class ComposeForm : Form
         AddHeaderRow(header, "Тема:", subjectBox);
         AddHeaderRow(header, "", new Label { Text = "Кілька адрес розділяйте комою", AutoSize = true, ForeColor = Color.DimGray });
 
+        var attachButton = new Button { Text = "Прикріпити...", AutoSize = true };
+        var removeButton = new Button { Text = "Прибрати", AutoSize = true };
+        attachButton.Click += OnAttach;
+        removeButton.Click += (s, e) =>
+        {
+            if (attachmentList.SelectedItem != null)
+                attachmentList.Items.Remove(attachmentList.SelectedItem);
+        };
+
+        var attachmentButtons = new FlowLayoutPanel { Dock = DockStyle.Right, FlowDirection = FlowDirection.TopDown, AutoSize = true };
+        attachmentButtons.Controls.Add(attachButton);
+        attachmentButtons.Controls.Add(removeButton);
+
+        var attachmentPanel = new GroupBox { Text = "Вкладення", Dock = DockStyle.Bottom, Height = 110 };
+        attachmentPanel.Controls.Add(attachmentList);
+        attachmentPanel.Controls.Add(attachmentButtons);
+
         var closeButton = new Button { Text = "Закрити", AutoSize = true };
         sendButton.Click += OnSend;
         closeButton.Click += (s, e) => Close();
@@ -61,6 +82,7 @@ public class ComposeForm : Form
         bodyPanel.Controls.Add(bodyBox);
 
         Controls.Add(bodyPanel);
+        Controls.Add(attachmentPanel);
         Controls.Add(header);
         Controls.Add(buttons);
         Controls.Add(statusLabel);
@@ -85,6 +107,8 @@ public class ComposeForm : Form
             builder.AddTo(address);
         foreach (var address in SplitAddresses(ccBox.Text))
             builder.AddCc(address);
+        foreach (AttachmentInfo attachment in attachmentList.Items)
+            builder.AddAttachment(attachment);
 
         return builder;
     }
@@ -92,6 +116,25 @@ public class ComposeForm : Form
     private static IEnumerable<string> SplitAddresses(string text)
     {
         return text.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    private void OnAttach(object sender, EventArgs e)
+    {
+        using var dialog = new OpenFileDialog { Multiselect = true, Title = "Оберіть файли" };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        foreach (var path in dialog.FileNames)
+        {
+            try
+            {
+                attachmentList.Items.Add(attachmentService.AddAttachment(path));
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Вкладення", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
     }
 
     private async void OnSend(object sender, EventArgs e)
@@ -121,6 +164,10 @@ public class ComposeForm : Form
             MessageBox.Show(this, "Лист надіслано.", "Готово", MessageBoxButtons.OK, MessageBoxIcon.Information);
             DialogResult = DialogResult.OK;
             Close();
+        }
+        catch (AttachmentLimitException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Завеликі вкладення", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (Exception ex)
         {

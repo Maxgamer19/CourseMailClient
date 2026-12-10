@@ -18,6 +18,27 @@ public class AttachmentService : IAttachmentService
         Directory.CreateDirectory(this.storageRoot);
     }
 
+    public AttachmentInfo AddAttachment(string sourcePath)
+    {
+        var file = new FileInfo(sourcePath);
+        if (!file.Exists)
+            throw new FileNotFoundException("Файл не знайдено", sourcePath);
+        if (file.Length > MaxTotalSize)
+            throw new InvalidOperationException(
+                $"Файл {file.Name} більший за {AttachmentInfo.FormatSize(MaxTotalSize)}.");
+
+        var targetPath = CreateStoragePath(file.Name);
+        File.Copy(file.FullName, targetPath);
+
+        return new AttachmentInfo
+        {
+            FileName = Path.GetFileName(targetPath),
+            ContentType = MimeTypes.GetMimeType(targetPath),
+            Size = file.Length,
+            FilePath = targetPath
+        };
+    }
+
     public AttachmentInfo SaveIncoming(MimePart part)
     {
         var targetPath = CreateStoragePath(part.FileName);

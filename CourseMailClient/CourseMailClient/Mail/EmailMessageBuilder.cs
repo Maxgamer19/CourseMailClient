@@ -48,6 +48,12 @@ public class EmailMessageBuilder
         return this;
     }
 
+    public EmailMessageBuilder AddAttachment(AttachmentInfo attachment)
+    {
+        message.Attachments.Add(attachment);
+        return this;
+    }
+
     public EmailMessage Build()
     {
         var problems = new List<string>();

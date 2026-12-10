@@ -61,6 +61,12 @@ public static class MimeConverter
         else
             body.TextBody = message.Body;
 
+        foreach (var attachment in message.Attachments)
+        {
+            using var stream = File.OpenRead(attachment.FilePath);
+            body.Attachments.Add(attachment.FileName, stream);
+        }
+
         mime.Body = body.ToMessageBody();
         return mime;
     }
