@@ -19,12 +19,15 @@ public abstract class MailReceiver
 
     private readonly MessageRepository messages;
     private readonly FolderRepository folders;
+    private readonly IRuleService rules;
     private readonly IAttachmentService attachments;
 
-    protected MailReceiver(MessageRepository messages, FolderRepository folders, IAttachmentService attachments)
+    protected MailReceiver(MessageRepository messages, FolderRepository folders,
+        IRuleService rules, IAttachmentService attachments)
     {
         this.messages = messages;
         this.folders = folders;
+        this.rules = rules;
         this.attachments = attachments;
     }
 
@@ -79,6 +82,8 @@ public abstract class MailReceiver
         message.AccountId = account.Id;
         message.FolderId = inbox.Id;
         message.MessageId = messageId;
+
+        rules.ApplyRules(message);
         messages.Save(message);
     }
 

@@ -12,8 +12,9 @@ public class ImapMailReceiver : MailReceiver
     private readonly ImapClient client = new();
     private string host = "";
 
-    public ImapMailReceiver(MessageRepository messages, FolderRepository folders, IAttachmentService attachments)
-        : base(messages, folders, attachments)
+    public ImapMailReceiver(MessageRepository messages, FolderRepository folders,
+        IRuleService rules, IAttachmentService attachments)
+        : base(messages, folders, rules, attachments)
     {
     }
 

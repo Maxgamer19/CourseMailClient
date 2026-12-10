@@ -1,9 +1,10 @@
 using CourseMailClient.Models;
+using CourseMailClient.Rules;
 using Microsoft.Data.Sqlite;
 
 namespace CourseMailClient.Data;
 
-public class FolderRepository
+public class FolderRepository : IFolderLookup
 {
     private readonly DatabaseManager db;
 
@@ -68,6 +69,11 @@ public class FolderRepository
             .ExecuteReader();
 
         return reader.Read() ? ReadFolder(reader) : null;
+    }
+
+    public int? FindFolderId(int accountId, string folderName)
+    {
+        return FindByName(accountId, folderName)?.Id;
     }
 
     public int Insert(Folder folder)

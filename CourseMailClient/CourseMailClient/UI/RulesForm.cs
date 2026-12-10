@@ -43,11 +43,14 @@ public class RulesForm : Form
         inputPanel.Controls.Add(addButton, 1, 0);
 
         var deleteButton = new Button { Text = "Видалити правило", AutoSize = true };
+        var applyButton = new Button { Text = "Застосувати до всіх листів", AutoSize = true };
         var closeButton = new Button { Text = "Закрити", AutoSize = true, DialogResult = DialogResult.OK };
         deleteButton.Click += OnDelete;
+        applyButton.Click += OnApplyToAll;
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(4) };
         buttons.Controls.Add(closeButton);
+        buttons.Controls.Add(applyButton);
         buttons.Controls.Add(deleteButton);
 
         var listPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
@@ -113,5 +116,12 @@ public class RulesForm : Form
 
         ruleService.DeleteRule(rule.Id);
         LoadRules();
+    }
+
+    private void OnApplyToAll(object sender, EventArgs e)
+    {
+        int changed = ruleService.ApplyToAllMessages();
+        MessageBox.Show(this, $"Правила застосовано. Змінено листів: {changed}.", "Сортування",
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 }

@@ -11,8 +11,9 @@ public class Pop3MailReceiver : MailReceiver
     private readonly Pop3Client client = new();
     private string host = "";
 
-    public Pop3MailReceiver(MessageRepository messages, FolderRepository folders, IAttachmentService attachments)
-        : base(messages, folders, attachments)
+    public Pop3MailReceiver(MessageRepository messages, FolderRepository folders,
+        IRuleService rules, IAttachmentService attachments)
+        : base(messages, folders, rules, attachments)
     {
     }
 

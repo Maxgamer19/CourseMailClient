@@ -17,6 +17,7 @@ public static class CompositionRoot
         var ruleRepository = new RuleRepository(db);
 
         var attachmentService = new AttachmentService(AppPaths.AttachmentsDir);
+        var ruleService = new RuleService(ruleRepository, messageRepository, folderRepository);
 
         IMessageSender sender = new SmtpMessageSender();
         sender = new SignatureDecorator(sender);
@@ -28,12 +29,12 @@ public static class CompositionRoot
         var bus = new ServiceBus();
         bus.Register<IAccountService>(new AccountService(db, accountRepository, folderRepository));
         bus.Register<IAutoConfigService>(new AutoConfigService());
-        bus.Register<IMailReceiveService>(new MailReceiveService(messageRepository, folderRepository, attachmentService));
+        bus.Register<IMailReceiveService>(new MailReceiveService(messageRepository, folderRepository, ruleService, attachmentService));
         bus.Register<IMailSendService>(new MailSendService(sender));
         bus.Register<IDraftService>(new DraftService(messageRepository, folderRepository));
         bus.Register<IAttachmentService>(attachmentService);
         bus.Register<IMessageOrganizerService>(new MessageOrganizerService(messageRepository, folderRepository, attachmentService));
-        bus.Register<IRuleService>(new RuleService(ruleRepository));
+        bus.Register<IRuleService>(ruleService);
         return bus;
     }
 }

@@ -75,6 +75,26 @@ public class MessageRepository
         return message;
     }
 
+    // Листи, до яких застосовуються правила: вхідні та користувацькі папки
+    public List<EmailMessage> GetForRules()
+    {
+        using var connection = db.OpenConnection();
+        using var reader = connection.Command($@"
+                SELECT {HeaderColumns}, m.Body FROM Messages m
+                JOIN Folders f ON f.Id = m.FolderId
+                WHERE f.Type IN ('Inbox', 'Custom')")
+            .ExecuteReader();
+
+        var result = new List<EmailMessage>();
+        while (reader.Read())
+        {
+            var message = ReadHeader(reader);
+            message.Body = reader.GetStringOrEmpty("Body");
+            result.Add(message);
+        }
+        return result;
+    }
+
     public bool ExistsByMessageId(int accountId, string messageId)
     {
         using var connection = db.OpenConnection();
@@ -140,6 +160,23 @@ public class MessageRepository
         }
 
         return message.Id;
+    }
+
+    public void UpdateOrganization(EmailMessage message)
+    {
+        db.RunInTransaction((connection, transaction) =>
+        {
+            connection.Command(@"
+                    UPDATE Messages SET FolderId = $folderId, Category = $category,
+                        Importance = $importance, IsRead = $isRead
+                    WHERE Id = $id", transaction)
+                .With("$folderId", message.FolderId)
+                .With("$category", message.Category)
+                .With("$importance", (int)message.Importance)
+                .With("$isRead", message.IsRead ? 1 : 0)
+                .With("$id", message.Id)
+                .ExecuteNonQuery();
+        });
     }
 
     public void MoveToFolder(int messageId, int folderId) => UpdateField(messageId, "FolderId", folderId);
