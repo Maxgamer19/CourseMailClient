@@ -1,9 +1,12 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 
 namespace CourseMailClient.Data;
 
 public static class SqliteExtensions
 {
+    private const string DateFormat = "yyyy-MM-dd HH:mm:ss";
+
     public static SqliteCommand Command(this SqliteConnection connection, string sql, SqliteTransaction transaction = null)
     {
         var command = connection.CreateCommand();
@@ -22,6 +25,15 @@ public static class SqliteExtensions
     {
         command.CommandText += "; SELECT last_insert_rowid();";
         return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    public static string ToDbDate(DateTime date) =>
+        date.ToUniversalTime().ToString(DateFormat, CultureInfo.InvariantCulture);
+
+    public static DateTime FromDbDate(string value)
+    {
+        var utc = DateTime.ParseExact(value, DateFormat, CultureInfo.InvariantCulture);
+        return DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
     }
 
     public static string GetStringOrEmpty(this SqliteDataReader reader, string column)

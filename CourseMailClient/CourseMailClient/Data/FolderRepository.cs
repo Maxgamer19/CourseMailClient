@@ -16,17 +16,23 @@ public class FolderRepository
     {
         using var connection = db.OpenConnection();
         using var reader = connection.Command(@"
-            SELECT * FROM Folders
-            WHERE AccountId = $accountId
-            ORDER BY CASE Type
+            SELECT f.Id, f.AccountId, f.Name, f.Type,
+                   (SELECT COUNT(*) FROM Messages m WHERE m.FolderId = f.Id AND m.IsRead = 0) AS Unread
+            FROM Folders f
+            WHERE f.AccountId = $accountId
+            ORDER BY CASE f.Type
                 WHEN 'Inbox' THEN 0 WHEN 'Drafts' THEN 1 WHEN 'Sent' THEN 2
-                WHEN 'Trash' THEN 4 ELSE 3 END, Name")
+                WHEN 'Trash' THEN 4 ELSE 3 END, f.Name")
             .With("$accountId", accountId)
             .ExecuteReader();
 
         var result = new List<Folder>();
         while (reader.Read())
-            result.Add(ReadFolder(reader));
+        {
+            var folder = ReadFolder(reader);
+            folder.UnreadCount = reader.GetInt32(reader.GetOrdinal("Unread"));
+            result.Add(folder);
+        }
         return result;
     }
 

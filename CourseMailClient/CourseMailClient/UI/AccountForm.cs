@@ -8,6 +8,7 @@ public class AccountForm : Form
     private readonly IAutoConfigService autoConfig;
 
     private readonly TextBox emailBox = new() { Width = 260 };
+    private readonly TextBox passwordBox = new() { Width = 260, UseSystemPasswordChar = true };
     private readonly TextBox nameBox = new() { Width = 260 };
     private readonly TextBox signatureBox = new() { Width = 260, Height = 60, Multiline = true, ScrollBars = ScrollBars.Vertical };
     private readonly ComboBox protocolBox = new() { Width = 120, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -19,6 +20,7 @@ public class AccountForm : Form
     private readonly ServerRow smtpRow = new("SMTP");
 
     public Account Account { get; private set; }
+    public string Password => passwordBox.Text;
 
     public AccountForm(IAutoConfigService autoConfig)
     {
@@ -42,6 +44,7 @@ public class AccountForm : Form
 
         var main = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Dock = DockStyle.Fill };
         AddRow(main, "Адреса e-mail:", emailBox, detectButton);
+        AddRow(main, "Пароль:", passwordBox);
         AddRow(main, "Ім'я відправника:", nameBox);
         AddRow(main, "Підпис:", signatureBox);
         AddRow(main, "Отримувати через:", protocolBox);

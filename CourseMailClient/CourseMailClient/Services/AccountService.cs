@@ -8,6 +8,7 @@ public class AccountService : IAccountService
     private readonly DatabaseManager db;
     private readonly AccountRepository accounts;
     private readonly FolderRepository folders;
+    private readonly Dictionary<int, string> sessionPasswords = new();
 
     public AccountService(DatabaseManager db, AccountRepository accounts, FolderRepository folders)
     {
@@ -32,4 +33,11 @@ public class AccountService : IAccountService
         });
         return account;
     }
+
+    public void RememberPassword(int accountId, string password) => sessionPasswords[accountId] = password;
+
+    public string GetPassword(int accountId) =>
+        sessionPasswords.TryGetValue(accountId, out var password) ? password : null;
+
+    public void ForgetPassword(int accountId) => sessionPasswords.Remove(accountId);
 }

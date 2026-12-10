@@ -1,0 +1,144 @@
+using CourseMailClient.Models;
+using Microsoft.Data.Sqlite;
+
+namespace CourseMailClient.Data;
+
+public class MessageRepository
+{
+    private const string HeaderColumns = @"
+        m.Id, m.AccountId, m.FolderId, m.MessageId, m.FromAddress, m.Subject, m.Date,
+        m.IsRead, m.IsHtml";
+
+    private readonly DatabaseManager db;
+
+    public MessageRepository(DatabaseManager db)
+    {
+        this.db = db;
+    }
+
+    // Для списку беремо тільки заголовки: тіло підвантажується, коли лист відкривають
+    public List<EmailMessage> GetHeaders(int folderId)
+    {
+        using var connection = db.OpenConnection();
+        using var reader = connection.Command(
+                $"SELECT {HeaderColumns} FROM Messages m WHERE m.FolderId = $folderId ORDER BY m.Date DESC")
+            .With("$folderId", folderId)
+            .ExecuteReader();
+
+        var result = new List<EmailMessage>();
+        while (reader.Read())
+            result.Add(ReadHeader(reader));
+        return result;
+    }
+
+    public EmailMessage GetFull(int id)
+    {
+        using var connection = db.OpenConnection();
+
+        EmailMessage message;
+        using (var reader = connection.Command($"SELECT {HeaderColumns}, m.Body FROM Messages m WHERE m.Id = $id")
+                   .With("$id", id)
+                   .ExecuteReader())
+        {
+            if (!reader.Read()) return null;
+            message = ReadHeader(reader);
+            message.Body = reader.GetStringOrEmpty("Body");
+        }
+
+        using (var reader = connection.Command("SELECT Address, Kind FROM Recipients WHERE MessageDbId = $id")
+                   .With("$id", id)
+                   .ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                var address = reader.GetString(0);
+                if (reader.GetString(1) == "Cc") message.Cc.Add(address);
+                else message.To.Add(address);
+            }
+        }
+
+        return message;
+    }
+
+    public bool ExistsByMessageId(int accountId, string messageId)
+    {
+        using var connection = db.OpenConnection();
+        var count = connection.Command(
+                "SELECT COUNT(*) FROM Messages WHERE AccountId = $accountId AND MessageId = $messageId")
+            .With("$accountId", accountId)
+            .With("$messageId", messageId)
+            .ExecuteScalar();
+
+        return Convert.ToInt32(count) > 0;
+    }
+
+    public int Save(EmailMessage message)
+    {
+        return db.RunInTransaction((connection, transaction) => Save(message, connection, transaction));
+    }
+
+    // Лист і його одержувачі записуються разом в одній транзакції
+    public int Save(EmailMessage message, SqliteConnection connection, SqliteTransaction transaction)
+    {
+        var insert = connection.Command(@"
+            INSERT INTO Messages (AccountId, FolderId, MessageId, FromAddress, Subject, Body, IsHtml, Date, IsRead)
+            VALUES ($accountId, $folderId, $messageId, $from, $subject, $body, $isHtml, $date, $isRead)", transaction);
+
+        insert.With("$accountId", message.AccountId)
+            .With("$folderId", message.FolderId)
+            .With("$messageId", message.MessageId)
+            .With("$from", message.From)
+            .With("$subject", message.Subject)
+            .With("$body", message.Body)
+            .With("$isHtml", message.IsHtml ? 1 : 0)
+            .With("$date", SqliteExtensions.ToDbDate(message.Date))
+            .With("$isRead", message.IsRead ? 1 : 0);
+        message.Id = insert.InsertAndGetId();
+
+        foreach (var address in message.To)
+            InsertRecipient(connection, transaction, message.Id, address, "To");
+        foreach (var address in message.Cc)
+            InsertRecipient(connection, transaction, message.Id, address, "Cc");
+
+        return message.Id;
+    }
+
+    public void SetRead(int messageId, bool isRead)
+    {
+        db.RunInTransaction((connection, transaction) =>
+        {
+            connection.Command("UPDATE Messages SET IsRead = $isRead WHERE Id = $id", transaction)
+                .With("$isRead", isRead ? 1 : 0)
+                .With("$id", messageId)
+                .ExecuteNonQuery();
+        });
+    }
+
+    private static void InsertRecipient(SqliteConnection connection, SqliteTransaction transaction,
+        int messageId, string address, string kind)
+    {
+        connection.Command(
+                "INSERT INTO Recipients (MessageDbId, Address, Kind) VALUES ($messageId, $address, $kind)",
+                transaction)
+            .With("$messageId", messageId)
+            .With("$address", address)
+            .With("$kind", kind)
+            .ExecuteNonQuery();
+    }
+
+    private static EmailMessage ReadHeader(SqliteDataReader reader)
+    {
+        return new EmailMessage
+        {
+            Id = reader.GetInt32(reader.GetOrdinal("Id")),
+            AccountId = reader.GetInt32(reader.GetOrdinal("AccountId")),
+            FolderId = reader.GetInt32(reader.GetOrdinal("FolderId")),
+            MessageId = reader.GetStringOrEmpty("MessageId"),
+            From = reader.GetStringOrEmpty("FromAddress"),
+            Subject = reader.GetStringOrEmpty("Subject"),
+            Date = SqliteExtensions.FromDbDate(reader.GetStringOrEmpty("Date")),
+            IsRead = reader.GetIntOrZero("IsRead") == 1,
+            IsHtml = reader.GetIntOrZero("IsHtml") == 1
+        };
+    }
+}

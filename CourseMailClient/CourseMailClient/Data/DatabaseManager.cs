@@ -88,5 +88,29 @@ CREATE TABLE IF NOT EXISTS Folders (
     Type      TEXT NOT NULL,
     UNIQUE (AccountId, Name)
 );
+
+CREATE TABLE IF NOT EXISTS Messages (
+    Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    AccountId   INTEGER NOT NULL REFERENCES Accounts(Id) ON DELETE CASCADE,
+    FolderId    INTEGER NOT NULL REFERENCES Folders(Id),
+    MessageId   TEXT NOT NULL DEFAULT '',
+    FromAddress TEXT NOT NULL DEFAULT '',
+    Subject     TEXT NOT NULL DEFAULT '',
+    Body        TEXT NOT NULL DEFAULT '',
+    IsHtml      INTEGER NOT NULL DEFAULT 0,
+    Date        TEXT NOT NULL,
+    IsRead      INTEGER NOT NULL DEFAULT 0,
+    Importance  INTEGER NOT NULL DEFAULT 1,
+    Category    TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS Recipients (
+    Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    MessageDbId INTEGER NOT NULL REFERENCES Messages(Id) ON DELETE CASCADE,
+    Address     TEXT NOT NULL,
+    Kind        TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS IX_Messages_MessageId ON Messages(AccountId, MessageId);
 ";
 }
