@@ -14,6 +14,7 @@ public static class CompositionRoot
         var accountRepository = new AccountRepository(db);
         var folderRepository = new FolderRepository(db);
         var messageRepository = new MessageRepository(db);
+        var ruleRepository = new RuleRepository(db);
 
         var attachmentService = new AttachmentService(AppPaths.AttachmentsDir);
 
@@ -32,6 +33,7 @@ public static class CompositionRoot
         bus.Register<IDraftService>(new DraftService(messageRepository, folderRepository));
         bus.Register<IAttachmentService>(attachmentService);
         bus.Register<IMessageOrganizerService>(new MessageOrganizerService(messageRepository, folderRepository, attachmentService));
+        bus.Register<IRuleService>(new RuleService(ruleRepository));
         return bus;
     }
 }

@@ -100,6 +100,7 @@ public class MainForm : Form
         mailMenu.DropDownItems.Add("Видалити", null, (s, e) => DeleteSelected());
 
         var toolsMenu = new ToolStripMenuItem("Сервіс");
+        toolsMenu.DropDownItems.Add("Правила сортування...", null, (s, e) => OpenRules());
         toolsMenu.DropDownItems.Add("Нова папка...", null, (s, e) => CreateFolder());
 
         menu.Items.AddRange(new ToolStripItem[] { fileMenu, mailMenu, toolsMenu });
@@ -111,6 +112,8 @@ public class MainForm : Form
         toolbar.Items.Add(new ToolStripButton("Написати", null, (s, e) => Compose()));
         toolbar.Items.Add(new ToolStripButton("Відповісти", null, (s, e) => Reply()));
         toolbar.Items.Add(new ToolStripButton("Видалити", null, (s, e) => DeleteSelected()));
+        toolbar.Items.Add(new ToolStripSeparator());
+        toolbar.Items.Add(new ToolStripButton("Правила", null, (s, e) => OpenRules()));
         toolbar.Items.Add(new ToolStripSeparator());
         toolbar.Items.Add(new ToolStripLabel("Пошук:"));
         toolbar.Items.Add(searchBox);
@@ -595,6 +598,17 @@ public class MainForm : Form
         {
             MessageBox.Show(this, ex.Message, "Нова папка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+    }
+
+    private void OpenRules()
+    {
+        var account = RequireAccount();
+        if (account == null)
+            return;
+
+        using var form = new RulesForm(bus, account);
+        form.ShowDialog(this);
+        LoadFolderTree();
     }
 
     private void SaveAttachment()

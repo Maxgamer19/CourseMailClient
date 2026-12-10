@@ -123,6 +123,12 @@ CREATE TABLE IF NOT EXISTS Attachments (
     FilePath    TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS Rules (
+    Id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    Text      TEXT NOT NULL,
+    IsEnabled INTEGER NOT NULL DEFAULT 1
+);
+
 CREATE INDEX IF NOT EXISTS IX_Messages_MessageId ON Messages(AccountId, MessageId);
 CREATE INDEX IF NOT EXISTS IX_Attachments_Message ON Attachments(MessageDbId);
 ";
