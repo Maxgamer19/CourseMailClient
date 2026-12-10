@@ -11,6 +11,7 @@ public class ComposeForm : Form
     private readonly Account account;
     private readonly IAccountService accountService;
     private readonly IMailSendService sendService;
+    private readonly IDraftService draftService;
     private readonly IAttachmentService attachmentService;
 
     private readonly TextBox toBox = new() { Dock = DockStyle.Fill };
@@ -28,11 +29,14 @@ public class ComposeForm : Form
     private readonly Button sendButton = new() { Text = "Надіслати", AutoSize = true };
     private readonly Label statusLabel = new() { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0) };
 
-    public ComposeForm(ServiceBus bus, Account account)
+    private int draftId;
+
+    public ComposeForm(ServiceBus bus, Account account, EmailMessage initial = null)
     {
         this.account = account;
         accountService = bus.Resolve<IAccountService>();
         sendService = bus.Resolve<IMailSendService>();
+        draftService = bus.Resolve<IDraftService>();
         attachmentService = bus.Resolve<IAttachmentService>();
 
         Text = "Новий лист";
@@ -40,6 +44,9 @@ public class ComposeForm : Form
         StartPosition = FormStartPosition.CenterParent;
 
         BuildLayout();
+
+        if (initial != null)
+            Fill(initial);
     }
 
     private void BuildLayout()
@@ -70,12 +77,15 @@ public class ComposeForm : Form
         attachmentPanel.Controls.Add(attachmentList);
         attachmentPanel.Controls.Add(attachmentButtons);
 
+        var draftButton = new Button { Text = "Зберегти чернетку", AutoSize = true };
         var closeButton = new Button { Text = "Закрити", AutoSize = true };
         sendButton.Click += OnSend;
+        draftButton.Click += OnSaveDraft;
         closeButton.Click += (s, e) => Close();
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(4) };
         buttons.Controls.Add(closeButton);
+        buttons.Controls.Add(draftButton);
         buttons.Controls.Add(sendButton);
 
         var bodyPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 8, 8) };
@@ -94,6 +104,20 @@ public class ComposeForm : Form
         table.Controls.Add(new Label { Text = caption, AutoSize = true, Anchor = AnchorStyles.Left }, 0, row);
         table.Controls.Add(control, 1, row);
         table.RowCount++;
+    }
+
+    private void Fill(EmailMessage message)
+    {
+        draftId = message.Id;
+        toBox.Text = string.Join(", ", message.To);
+        ccBox.Text = string.Join(", ", message.Cc);
+        subjectBox.Text = message.Subject;
+        bodyBox.Text = message.Body;
+        foreach (var attachment in message.Attachments)
+            attachmentList.Items.Add(attachment);
+
+        if (message.Id != 0)
+            Text = "Чернетка: " + (message.Subject == "" ? "(без теми)" : message.Subject);
     }
 
     private EmailMessageBuilder CollectBuilder()
@@ -137,6 +161,22 @@ public class ComposeForm : Form
         }
     }
 
+    private void OnSaveDraft(object sender, EventArgs e)
+    {
+        try
+        {
+            var draft = CollectBuilder().BuildDraft();
+            draft.Id = draftId;
+            draftId = draftService.SaveDraft(draft, account.Id);
+            statusLabel.Text = $"Чернетку збережено о {DateTime.Now:HH:mm:ss}";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Не вдалося зберегти чернетку: " + ex.Message, "Помилка",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
     private async void OnSend(object sender, EventArgs e)
     {
         EmailMessage message;
@@ -154,6 +194,7 @@ public class ComposeForm : Form
         if (password == null)
             return;
 
+        message.Id = draftId;
         sendButton.Enabled = false;
         statusLabel.Text = "Надсилання...";
 

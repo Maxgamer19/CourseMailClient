@@ -29,6 +29,7 @@ public static class CompositionRoot
         bus.Register<IAutoConfigService>(new AutoConfigService());
         bus.Register<IMailReceiveService>(new MailReceiveService(messageRepository, folderRepository, attachmentService));
         bus.Register<IMailSendService>(new MailSendService(sender));
+        bus.Register<IDraftService>(new DraftService(messageRepository, folderRepository));
         bus.Register<IAttachmentService>(attachmentService);
         bus.Register<IMessageOrganizerService>(new MessageOrganizerService(messageRepository, folderRepository));
         return bus;

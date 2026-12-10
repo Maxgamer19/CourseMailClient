@@ -108,6 +108,7 @@ public class MainForm : Form
         messageList.Columns.Add("Дата", 120);
         messageList.Columns.Add("Вкл.", 45);
         messageList.SelectedIndexChanged += (s, e) => ShowSelectedMessage();
+        messageList.DoubleClick += (s, e) => OpenDraft();
 
         folderTree.AfterSelect += OnFolderSelected;
 
@@ -380,15 +381,23 @@ public class MainForm : Form
         }
     }
 
-    private void Compose()
+    private void Compose(EmailMessage initial = null)
     {
         var account = RequireAccount();
         if (account == null)
             return;
 
-        using var form = new ComposeForm(bus, account);
+        using var form = new ComposeForm(bus, account, initial);
         form.ShowDialog(this);
         LoadFolderTree();
+    }
+
+    private void OpenDraft()
+    {
+        if (currentFolder?.Type != FolderType.Drafts || SelectedHeader == null)
+            return;
+
+        Compose(organizer.GetMessage(SelectedHeader.Id));
     }
 
     private void SaveAttachment()

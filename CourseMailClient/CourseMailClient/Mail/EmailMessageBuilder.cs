@@ -76,6 +76,12 @@ public class EmailMessageBuilder
         return message;
     }
 
+    // Чернетку можна зберегти без одержувачів і без тексту
+    public EmailMessage BuildDraft()
+    {
+        return message;
+    }
+
     public static bool IsValidAddress(string address)
     {
         return MailboxAddress.TryParse(address, out var mailbox) &&

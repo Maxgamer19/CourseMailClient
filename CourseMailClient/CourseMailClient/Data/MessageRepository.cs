@@ -82,20 +82,30 @@ public class MessageRepository
     // Лист, одержувачі та вкладення записуються разом в одній транзакції
     public int Save(EmailMessage message, SqliteConnection connection, SqliteTransaction transaction)
     {
-        var insert = connection.Command(@"
-            INSERT INTO Messages (AccountId, FolderId, MessageId, FromAddress, Subject, Body, IsHtml, Date, IsRead)
-            VALUES ($accountId, $folderId, $messageId, $from, $subject, $body, $isHtml, $date, $isRead)", transaction);
+        if (message.Id == 0)
+        {
+            var insert = connection.Command(@"
+                INSERT INTO Messages (AccountId, FolderId, MessageId, FromAddress, Subject, Body, IsHtml, Date, IsRead)
+                VALUES ($accountId, $folderId, $messageId, $from, $subject, $body, $isHtml, $date, $isRead)", transaction);
+            AddMessageParameters(insert, message);
+            message.Id = insert.InsertAndGetId();
+        }
+        else
+        {
+            // Чернетку перезаписуємо: оновлюємо лист, а одержувачів і вкладення додаємо заново
+            var update = connection.Command(@"
+                UPDATE Messages SET AccountId = $accountId, FolderId = $folderId, MessageId = $messageId,
+                    FromAddress = $from, Subject = $subject, Body = $body, IsHtml = $isHtml, Date = $date,
+                    IsRead = $isRead
+                WHERE Id = $id", transaction);
+            AddMessageParameters(update, message);
+            update.With("$id", message.Id).ExecuteNonQuery();
 
-        insert.With("$accountId", message.AccountId)
-            .With("$folderId", message.FolderId)
-            .With("$messageId", message.MessageId)
-            .With("$from", message.From)
-            .With("$subject", message.Subject)
-            .With("$body", message.Body)
-            .With("$isHtml", message.IsHtml ? 1 : 0)
-            .With("$date", SqliteExtensions.ToDbDate(message.Date))
-            .With("$isRead", message.IsRead ? 1 : 0);
-        message.Id = insert.InsertAndGetId();
+            connection.Command("DELETE FROM Recipients WHERE MessageDbId = $id", transaction)
+                .With("$id", message.Id).ExecuteNonQuery();
+            connection.Command("DELETE FROM Attachments WHERE MessageDbId = $id", transaction)
+                .With("$id", message.Id).ExecuteNonQuery();
+        }
 
         foreach (var address in message.To)
             InsertRecipient(connection, transaction, message.Id, address, "To");
@@ -139,6 +149,19 @@ public class MessageRepository
             .With("$address", address)
             .With("$kind", kind)
             .ExecuteNonQuery();
+    }
+
+    private static void AddMessageParameters(SqliteCommand command, EmailMessage message)
+    {
+        command.With("$accountId", message.AccountId)
+            .With("$folderId", message.FolderId)
+            .With("$messageId", message.MessageId)
+            .With("$from", message.From)
+            .With("$subject", message.Subject)
+            .With("$body", message.Body)
+            .With("$isHtml", message.IsHtml ? 1 : 0)
+            .With("$date", SqliteExtensions.ToDbDate(message.Date))
+            .With("$isRead", message.IsRead ? 1 : 0);
     }
 
     private static List<AttachmentInfo> GetAttachments(SqliteConnection connection, int messageId)

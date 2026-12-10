@@ -19,7 +19,8 @@ public class SentFolderDecorator : SenderDecorator
     {
         await base.SendAsync(message, account, password);
 
-        // Сюди доходимо лише після успішної відправки
+        // Сюди доходимо лише після успішної відправки.
+        // Якщо це була чернетка (Id уже є), запис просто переїде з «Чернеток» у «Надіслані».
         var sentFolder = folders.GetByType(account.Id, FolderType.Sent);
         message.AccountId = account.Id;
         message.FolderId = sentFolder.Id;
