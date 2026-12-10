@@ -40,6 +40,12 @@ public class InputDialog : Form
         CancelButton = cancelButton;
     }
 
+    public static string Ask(IWin32Window owner, string title, string prompt, string initialValue = "")
+    {
+        using var dialog = new InputDialog(title, prompt, initialValue);
+        return dialog.ShowDialog(owner) == DialogResult.OK ? dialog.Value : null;
+    }
+
     public static string AskPassword(IWin32Window owner, string email)
     {
         using var dialog = new InputDialog("Пароль", $"Пароль для {email} (зберігається лише до закриття програми):",

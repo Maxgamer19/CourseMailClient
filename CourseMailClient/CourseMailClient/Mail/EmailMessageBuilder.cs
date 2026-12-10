@@ -49,6 +49,18 @@ public class EmailMessageBuilder
         return this;
     }
 
+    public EmailMessageBuilder SetImportance(Importance importance)
+    {
+        message.Importance = importance;
+        return this;
+    }
+
+    public EmailMessageBuilder SetCategory(string category)
+    {
+        message.Category = category?.Trim() ?? "";
+        return this;
+    }
+
     public EmailMessageBuilder AddAttachment(AttachmentInfo attachment)
     {
         message.Attachments.Add(attachment);

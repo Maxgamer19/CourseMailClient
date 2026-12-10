@@ -48,6 +48,33 @@ public class FolderRepository
         return reader.Read() ? ReadFolder(reader) : null;
     }
 
+    public Folder GetById(int id)
+    {
+        using var connection = db.OpenConnection();
+        using var reader = connection.Command("SELECT * FROM Folders WHERE Id = $id")
+            .With("$id", id)
+            .ExecuteReader();
+
+        return reader.Read() ? ReadFolder(reader) : null;
+    }
+
+    public Folder FindByName(int accountId, string name)
+    {
+        using var connection = db.OpenConnection();
+        using var reader = connection.Command(
+                "SELECT * FROM Folders WHERE AccountId = $accountId AND Name = $name COLLATE NOCASE")
+            .With("$accountId", accountId)
+            .With("$name", name)
+            .ExecuteReader();
+
+        return reader.Read() ? ReadFolder(reader) : null;
+    }
+
+    public int Insert(Folder folder)
+    {
+        return db.RunInTransaction((connection, transaction) => Insert(folder, connection, transaction));
+    }
+
     public int Insert(Folder folder, SqliteConnection connection, SqliteTransaction transaction)
     {
         return connection.Command(

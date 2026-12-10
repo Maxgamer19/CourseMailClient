@@ -7,7 +7,7 @@ public class MessageRepository
 {
     private const string HeaderColumns = @"
         m.Id, m.AccountId, m.FolderId, m.MessageId, m.FromAddress, m.Subject, m.Date,
-        m.IsRead, m.IsHtml,
+        m.IsRead, m.Importance, m.Category, m.IsHtml,
         (SELECT COUNT(*) FROM Attachments a WHERE a.MessageDbId = m.Id) AS AttachmentCount";
 
     private readonly DatabaseManager db;
@@ -85,18 +85,19 @@ public class MessageRepository
         if (message.Id == 0)
         {
             var insert = connection.Command(@"
-                INSERT INTO Messages (AccountId, FolderId, MessageId, FromAddress, Subject, Body, IsHtml, Date, IsRead)
-                VALUES ($accountId, $folderId, $messageId, $from, $subject, $body, $isHtml, $date, $isRead)", transaction);
+                INSERT INTO Messages (AccountId, FolderId, MessageId, FromAddress, Subject, Body,
+                    IsHtml, Date, IsRead, Importance, Category)
+                VALUES ($accountId, $folderId, $messageId, $from, $subject, $body,
+                    $isHtml, $date, $isRead, $importance, $category)", transaction);
             AddMessageParameters(insert, message);
             message.Id = insert.InsertAndGetId();
         }
         else
         {
-            // Чернетку перезаписуємо: оновлюємо лист, а одержувачів і вкладення додаємо заново
             var update = connection.Command(@"
                 UPDATE Messages SET AccountId = $accountId, FolderId = $folderId, MessageId = $messageId,
                     FromAddress = $from, Subject = $subject, Body = $body, IsHtml = $isHtml, Date = $date,
-                    IsRead = $isRead
+                    IsRead = $isRead, Importance = $importance, Category = $category
                 WHERE Id = $id", transaction);
             AddMessageParameters(update, message);
             update.With("$id", message.Id).ExecuteNonQuery();
@@ -128,12 +129,29 @@ public class MessageRepository
         return message.Id;
     }
 
-    public void SetRead(int messageId, bool isRead)
+    public void MoveToFolder(int messageId, int folderId) => UpdateField(messageId, "FolderId", folderId);
+    public void SetCategory(int messageId, string category) => UpdateField(messageId, "Category", category ?? "");
+    public void SetImportance(int messageId, Importance importance) => UpdateField(messageId, "Importance", (int)importance);
+    public void SetRead(int messageId, bool isRead) => UpdateField(messageId, "IsRead", isRead ? 1 : 0);
+
+    public List<AttachmentInfo> Delete(int messageId)
+    {
+        return db.RunInTransaction((connection, transaction) =>
+        {
+            var attachments = GetAttachments(connection, messageId, transaction);
+            connection.Command("DELETE FROM Messages WHERE Id = $id", transaction)
+                .With("$id", messageId)
+                .ExecuteNonQuery();
+            return attachments;
+        });
+    }
+
+    private void UpdateField(int messageId, string column, object value)
     {
         db.RunInTransaction((connection, transaction) =>
         {
-            connection.Command("UPDATE Messages SET IsRead = $isRead WHERE Id = $id", transaction)
-                .With("$isRead", isRead ? 1 : 0)
+            connection.Command($"UPDATE Messages SET {column} = $value WHERE Id = $id", transaction)
+                .With("$value", value)
                 .With("$id", messageId)
                 .ExecuteNonQuery();
         });
@@ -151,22 +169,11 @@ public class MessageRepository
             .ExecuteNonQuery();
     }
 
-    private static void AddMessageParameters(SqliteCommand command, EmailMessage message)
+    private static List<AttachmentInfo> GetAttachments(SqliteConnection connection, int messageId,
+        SqliteTransaction transaction = null)
     {
-        command.With("$accountId", message.AccountId)
-            .With("$folderId", message.FolderId)
-            .With("$messageId", message.MessageId)
-            .With("$from", message.From)
-            .With("$subject", message.Subject)
-            .With("$body", message.Body)
-            .With("$isHtml", message.IsHtml ? 1 : 0)
-            .With("$date", SqliteExtensions.ToDbDate(message.Date))
-            .With("$isRead", message.IsRead ? 1 : 0);
-    }
-
-    private static List<AttachmentInfo> GetAttachments(SqliteConnection connection, int messageId)
-    {
-        using var reader = connection.Command("SELECT * FROM Attachments WHERE MessageDbId = $id ORDER BY Id")
+        using var reader = connection.Command(
+                "SELECT * FROM Attachments WHERE MessageDbId = $id ORDER BY Id", transaction)
             .With("$id", messageId)
             .ExecuteReader();
 
@@ -185,6 +192,21 @@ public class MessageRepository
         return result;
     }
 
+    private static void AddMessageParameters(SqliteCommand command, EmailMessage message)
+    {
+        command.With("$accountId", message.AccountId)
+            .With("$folderId", message.FolderId)
+            .With("$messageId", message.MessageId)
+            .With("$from", message.From)
+            .With("$subject", message.Subject)
+            .With("$body", message.Body)
+            .With("$isHtml", message.IsHtml ? 1 : 0)
+            .With("$date", SqliteExtensions.ToDbDate(message.Date))
+            .With("$isRead", message.IsRead ? 1 : 0)
+            .With("$importance", (int)message.Importance)
+            .With("$category", message.Category);
+    }
+
     private static EmailMessage ReadHeader(SqliteDataReader reader)
     {
         return new EmailMessage
@@ -198,6 +220,8 @@ public class MessageRepository
             Date = SqliteExtensions.FromDbDate(reader.GetStringOrEmpty("Date")),
             IsRead = reader.GetIntOrZero("IsRead") == 1,
             IsHtml = reader.GetIntOrZero("IsHtml") == 1,
+            Importance = (Importance)reader.GetIntOrZero("Importance"),
+            Category = reader.GetStringOrEmpty("Category"),
             AttachmentCount = reader.GetIntOrZero("AttachmentCount")
         };
     }

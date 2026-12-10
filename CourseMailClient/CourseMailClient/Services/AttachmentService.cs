@@ -73,6 +73,20 @@ public class AttachmentService : IAttachmentService
         return targetPath;
     }
 
+    public void DeleteFiles(IEnumerable<AttachmentInfo> attachments)
+    {
+        foreach (var attachment in attachments)
+        {
+            if (!File.Exists(attachment.FilePath))
+                continue;
+
+            File.Delete(attachment.FilePath);
+            var folder = Path.GetDirectoryName(attachment.FilePath);
+            if (folder != null && Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+                Directory.Delete(folder);
+        }
+    }
+
     // Прибирає з імені шляхи типу "..\..\" та заборонені символи
     public static string SanitizeFileName(string fileName)
     {

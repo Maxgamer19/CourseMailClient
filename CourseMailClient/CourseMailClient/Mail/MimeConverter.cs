@@ -16,7 +16,8 @@ public static class MimeConverter
             To = mime.To.Mailboxes.Select(m => m.Address).ToList(),
             Cc = mime.Cc.Mailboxes.Select(m => m.Address).ToList(),
             Subject = mime.Subject ?? "",
-            Date = mime.Date == DateTimeOffset.MinValue ? DateTime.Now : mime.Date.LocalDateTime
+            Date = mime.Date == DateTimeOffset.MinValue ? DateTime.Now : mime.Date.LocalDateTime,
+            Importance = ReadImportance(mime)
         };
 
         if (mime.HtmlBody != null)
@@ -54,6 +55,12 @@ public static class MimeConverter
             mime.Cc.Add(MailboxAddress.Parse(address));
 
         mime.Subject = message.Subject;
+        mime.Importance = message.Importance switch
+        {
+            Importance.High => MessageImportance.High,
+            Importance.Low => MessageImportance.Low,
+            _ => MessageImportance.Normal
+        };
 
         var body = new BodyBuilder();
         if (message.IsHtml)
@@ -84,5 +91,14 @@ public static class MimeConverter
         return security == SecurityMode.StartTls
             ? SecureSocketOptions.StartTls
             : SecureSocketOptions.SslOnConnect;
+    }
+
+    private static Importance ReadImportance(MimeMessage mime)
+    {
+        if (mime.Importance == MessageImportance.High || mime.XPriority <= XMessagePriority.High)
+            return Importance.High;
+        if (mime.Importance == MessageImportance.Low || mime.XPriority >= XMessagePriority.Low)
+            return Importance.Low;
+        return Importance.Normal;
     }
 }

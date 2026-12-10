@@ -17,6 +17,8 @@ public class ComposeForm : Form
     private readonly TextBox toBox = new() { Dock = DockStyle.Fill };
     private readonly TextBox ccBox = new() { Dock = DockStyle.Fill };
     private readonly TextBox subjectBox = new() { Dock = DockStyle.Fill };
+    private readonly TextBox categoryBox = new() { Width = 160 };
+    private readonly ComboBox importanceBox = new() { Width = 120, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly TextBox bodyBox = new()
     {
         Dock = DockStyle.Fill,
@@ -27,7 +29,7 @@ public class ComposeForm : Form
     };
     private readonly ListBox attachmentList = new() { Dock = DockStyle.Fill };
     private readonly Button sendButton = new() { Text = "Надіслати", AutoSize = true };
-    private readonly Label statusLabel = new() { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0) };
+    private readonly ToolStripStatusLabel statusLabel = new();
 
     private int draftId;
 
@@ -42,6 +44,9 @@ public class ComposeForm : Form
         Text = "Новий лист";
         Size = new Size(760, 620);
         StartPosition = FormStartPosition.CenterParent;
+
+        importanceBox.Items.AddRange(new object[] { "Низька", "Звичайна", "Висока" });
+        importanceBox.SelectedIndex = 1;
 
         BuildLayout();
 
@@ -58,7 +63,21 @@ public class ComposeForm : Form
         AddHeaderRow(header, "Кому:", toBox);
         AddHeaderRow(header, "Копія:", ccBox);
         AddHeaderRow(header, "Тема:", subjectBox);
-        AddHeaderRow(header, "", new Label { Text = "Кілька адрес розділяйте комою", AutoSize = true, ForeColor = Color.DimGray });
+
+        var options = new FlowLayoutPanel { AutoSize = true };
+        options.Controls.Add(new Label { Text = "Важливість:", AutoSize = true, Margin = new Padding(0, 6, 0, 0) });
+        options.Controls.Add(importanceBox);
+        options.Controls.Add(new Label { Text = "Категорія:", AutoSize = true, Margin = new Padding(12, 6, 0, 0) });
+        options.Controls.Add(categoryBox);
+        AddHeaderRow(header, "", options);
+
+        var hint = new Label
+        {
+            Text = "Кілька адрес розділяйте комою",
+            AutoSize = true,
+            ForeColor = Color.DimGray
+        };
+        AddHeaderRow(header, "", hint);
 
         var attachButton = new Button { Text = "Прикріпити...", AutoSize = true };
         var removeButton = new Button { Text = "Прибрати", AutoSize = true };
@@ -88,14 +107,17 @@ public class ComposeForm : Form
         buttons.Controls.Add(draftButton);
         buttons.Controls.Add(sendButton);
 
-        var bodyPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 8, 8) };
+        var status = new StatusStrip();
+        status.Items.Add(statusLabel);
+
+        var bodyPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 8, 0) };
         bodyPanel.Controls.Add(bodyBox);
 
         Controls.Add(bodyPanel);
         Controls.Add(attachmentPanel);
         Controls.Add(header);
         Controls.Add(buttons);
-        Controls.Add(statusLabel);
+        Controls.Add(status);
     }
 
     private static void AddHeaderRow(TableLayoutPanel table, string caption, Control control)
@@ -113,6 +135,8 @@ public class ComposeForm : Form
         ccBox.Text = string.Join(", ", message.Cc);
         subjectBox.Text = message.Subject;
         bodyBox.Text = message.Body;
+        categoryBox.Text = message.Category;
+        importanceBox.SelectedIndex = (int)message.Importance;
         foreach (var attachment in message.Attachments)
             attachmentList.Items.Add(attachment);
 
@@ -127,7 +151,9 @@ public class ComposeForm : Form
         var builder = new EmailMessageBuilder()
             .SetFrom(account.Email)
             .SetSubject(subjectBox.Text)
-            .SetBody(bodyBox.Text);
+            .SetBody(bodyBox.Text)
+            .SetImportance((Importance)importanceBox.SelectedIndex)
+            .SetCategory(categoryBox.Text);
 
         foreach (var address in SplitAddresses(toBox.Text))
             builder.AddTo(address);

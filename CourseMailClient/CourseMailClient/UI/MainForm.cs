@@ -92,11 +92,16 @@ public class MainForm : Form
         fileMenu.DropDownItems.Add("Новий обліковий запис...", null, (s, e) => AddAccount());
         fileMenu.DropDownItems.Add(new ToolStripSeparator());
         fileMenu.DropDownItems.Add("Вихід", null, (s, e) => Close());
+
         var mailMenu = new ToolStripMenuItem("Лист");
         mailMenu.DropDownItems.Add("Написати", null, (s, e) => Compose());
         mailMenu.DropDownItems.Add("Відповісти", null, (s, e) => Reply());
+        mailMenu.DropDownItems.Add("Видалити", null, (s, e) => DeleteSelected());
 
-        menu.Items.AddRange(new ToolStripItem[] { fileMenu, mailMenu });
+        var toolsMenu = new ToolStripMenuItem("Сервіс");
+        toolsMenu.DropDownItems.Add("Нова папка...", null, (s, e) => CreateFolder());
+
+        menu.Items.AddRange(new ToolStripItem[] { fileMenu, mailMenu, toolsMenu });
 
         var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(4) };
         fetchButton.Click += async (s, e) => await FetchMail();
@@ -104,14 +109,17 @@ public class MainForm : Form
         toolbar.Items.Add(new ToolStripSeparator());
         toolbar.Items.Add(new ToolStripButton("Написати", null, (s, e) => Compose()));
         toolbar.Items.Add(new ToolStripButton("Відповісти", null, (s, e) => Reply()));
+        toolbar.Items.Add(new ToolStripButton("Видалити", null, (s, e) => DeleteSelected()));
 
         messageList.Columns.Add("!", 28);
         messageList.Columns.Add("Від", 240);
         messageList.Columns.Add("Тема", 380);
         messageList.Columns.Add("Дата", 120);
+        messageList.Columns.Add("Категорія", 110);
         messageList.Columns.Add("Вкл.", 45);
         messageList.SelectedIndexChanged += (s, e) => ShowSelectedMessage();
         messageList.DoubleClick += (s, e) => OpenDraft();
+        messageList.ContextMenuStrip = BuildMessageMenu();
 
         folderTree.AfterSelect += OnFolderSelected;
 
@@ -154,6 +162,46 @@ public class MainForm : Form
             if (folderTree.Nodes.Count == 0)
                 statusLabel.Text = "Додайте обліковий запис: Файл → Новий обліковий запис";
         };
+    }
+
+    private ContextMenuStrip BuildMessageMenu()
+    {
+        var menu = new ContextMenuStrip();
+        var moveItem = new ToolStripMenuItem("Перемістити до");
+        var importanceItem = new ToolStripMenuItem("Важливість");
+        importanceItem.DropDownItems.Add("Висока", null, (s, e) => ChangeImportance(Importance.High));
+        importanceItem.DropDownItems.Add("Звичайна", null, (s, e) => ChangeImportance(Importance.Normal));
+        importanceItem.DropDownItems.Add("Низька", null, (s, e) => ChangeImportance(Importance.Low));
+
+        menu.Items.Add(moveItem);
+        menu.Items.Add(importanceItem);
+        menu.Items.Add("Категорія...", null, (s, e) => ChangeCategory());
+        menu.Items.Add("Позначити як непрочитаний", null, (s, e) => MarkUnread());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Видалити", null, (s, e) => DeleteSelected());
+
+        menu.Opening += (s, e) =>
+        {
+            var message = SelectedHeader;
+            if (message == null)
+            {
+                e.Cancel = true;
+                return;
+            }
+
+            moveItem.DropDownItems.Clear();
+            foreach (var folder in organizer.GetFolders(message.AccountId).Where(f => f.Id != message.FolderId))
+            {
+                var target = folder;
+                moveItem.DropDownItems.Add(folder.Name, null, (s2, e2) =>
+                {
+                    organizer.MoveToFolder(message.Id, target.Id);
+                    LoadFolderTree();
+                });
+            }
+        };
+
+        return menu;
     }
 
     private void LoadFolderTree(int? folderToSelect = null)
@@ -232,17 +280,37 @@ public class MainForm : Form
         messageList.Items.Clear();
         foreach (var message in messages)
         {
-            var item = new ListViewItem("") { Tag = message };
+            var item = new ListViewItem(ImportanceMark(message.Importance)) { Tag = message };
             item.SubItems.Add(message.From);
             item.SubItems.Add(message.Subject == "" ? "(без теми)" : message.Subject);
             item.SubItems.Add(message.Date.ToString("dd.MM.yyyy HH:mm"));
+            item.SubItems.Add(message.Category);
             item.SubItems.Add(message.AttachmentCount > 0 ? message.AttachmentCount.ToString() : "");
-            item.Font = message.IsRead ? messageList.Font : boldFont;
+            ApplyItemStyle(item, message);
             messageList.Items.Add(item);
         }
         messageList.EndUpdate();
         ClearPreview();
     }
+
+    private void ApplyItemStyle(ListViewItem item, EmailMessage message)
+    {
+        item.Text = ImportanceMark(message.Importance);
+        item.Font = message.IsRead ? messageList.Font : boldFont;
+        item.ForeColor = message.Importance switch
+        {
+            Importance.High => Color.Firebrick,
+            Importance.Low => Color.Gray,
+            _ => SystemColors.ControlText
+        };
+    }
+
+    private static string ImportanceMark(Importance importance) => importance switch
+    {
+        Importance.High => "!",
+        Importance.Low => "↓",
+        _ => ""
+    };
 
     private void ShowSelectedMessage()
     {
@@ -261,7 +329,8 @@ public class MainForm : Form
         infoLabel.Text = $"Від: {currentMessage.From}\r\n" +
                          $"Кому: {string.Join(", ", currentMessage.To)}" +
                          (currentMessage.Cc.Count > 0 ? $"\r\nКопія: {string.Join(", ", currentMessage.Cc)}" : "") +
-                         $"\r\nДата: {currentMessage.Date:dd.MM.yyyy HH:mm}";
+                         $"\r\nДата: {currentMessage.Date:dd.MM.yyyy HH:mm}" +
+                         (currentMessage.Category != "" ? $"     Категорія: {currentMessage.Category}" : "");
 
         previewBrowser.DocumentText = BuildPreviewHtml(currentMessage);
 
@@ -274,7 +343,7 @@ public class MainForm : Form
         {
             organizer.SetRead(header.Id, true);
             header.IsRead = true;
-            messageList.SelectedItems[0].Font = messageList.Font;
+            ApplyItemStyle(messageList.SelectedItems[0], header);
             RefreshFolderCounters();
         }
     }
@@ -411,6 +480,87 @@ public class MainForm : Form
             return;
 
         Compose(organizer.GetMessage(SelectedHeader.Id));
+    }
+
+    private void DeleteSelected()
+    {
+        var message = SelectedHeader;
+        if (message == null)
+            return;
+
+        if (currentFolder?.Type == FolderType.Trash)
+        {
+            var answer = MessageBox.Show(this, "Видалити лист остаточно разом із вкладеннями?", "Видалення",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            if (answer != DialogResult.Yes)
+                return;
+            organizer.DeletePermanently(message.Id);
+        }
+        else
+        {
+            organizer.MoveToTrash(message);
+        }
+
+        LoadFolderTree();
+    }
+
+    private void ChangeImportance(Importance importance)
+    {
+        var message = SelectedHeader;
+        if (message == null)
+            return;
+
+        organizer.SetImportance(message.Id, importance);
+        message.Importance = importance;
+        ApplyItemStyle(messageList.SelectedItems[0], message);
+    }
+
+    private void ChangeCategory()
+    {
+        var message = SelectedHeader;
+        if (message == null)
+            return;
+
+        var category = InputDialog.Ask(this, "Категорія", "Назва категорії (порожньо — прибрати):", message.Category);
+        if (category == null)
+            return;
+
+        organizer.SetCategory(message.Id, category);
+        message.Category = category.Trim();
+        messageList.SelectedItems[0].SubItems[4].Text = message.Category;
+    }
+
+    private void MarkUnread()
+    {
+        var message = SelectedHeader;
+        if (message == null)
+            return;
+
+        organizer.SetRead(message.Id, false);
+        message.IsRead = false;
+        ApplyItemStyle(messageList.SelectedItems[0], message);
+        RefreshFolderCounters();
+    }
+
+    private void CreateFolder()
+    {
+        var account = RequireAccount();
+        if (account == null)
+            return;
+
+        var name = InputDialog.Ask(this, "Нова папка", "Назва папки:");
+        if (name == null)
+            return;
+
+        try
+        {
+            var folder = organizer.CreateFolder(account.Id, name);
+            LoadFolderTree(folder.Id);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Нова папка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void SaveAttachment()

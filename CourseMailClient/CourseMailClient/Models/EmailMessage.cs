@@ -16,6 +16,8 @@ public class EmailMessage
     public DateTime Date { get; set; } = DateTime.Now;
 
     public bool IsRead { get; set; }
+    public Importance Importance { get; set; } = Importance.Normal;
+    public string Category { get; set; } = "";
 
     public List<AttachmentInfo> Attachments { get; set; } = new();
 

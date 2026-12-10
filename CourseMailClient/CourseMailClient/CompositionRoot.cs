@@ -31,7 +31,7 @@ public static class CompositionRoot
         bus.Register<IMailSendService>(new MailSendService(sender));
         bus.Register<IDraftService>(new DraftService(messageRepository, folderRepository));
         bus.Register<IAttachmentService>(attachmentService);
-        bus.Register<IMessageOrganizerService>(new MessageOrganizerService(messageRepository, folderRepository));
+        bus.Register<IMessageOrganizerService>(new MessageOrganizerService(messageRepository, folderRepository, attachmentService));
         return bus;
     }
 }
