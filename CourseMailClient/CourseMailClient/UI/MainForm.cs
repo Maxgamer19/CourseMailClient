@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.RegularExpressions;
 using CourseMailClient.Core;
+using CourseMailClient.Mail;
 using CourseMailClient.Mail.Receiving;
 using CourseMailClient.Models;
 using CourseMailClient.Services;
@@ -93,6 +94,7 @@ public class MainForm : Form
         fileMenu.DropDownItems.Add("Вихід", null, (s, e) => Close());
         var mailMenu = new ToolStripMenuItem("Лист");
         mailMenu.DropDownItems.Add("Написати", null, (s, e) => Compose());
+        mailMenu.DropDownItems.Add("Відповісти", null, (s, e) => Reply());
 
         menu.Items.AddRange(new ToolStripItem[] { fileMenu, mailMenu });
 
@@ -101,6 +103,7 @@ public class MainForm : Form
         toolbar.Items.Add(fetchButton);
         toolbar.Items.Add(new ToolStripSeparator());
         toolbar.Items.Add(new ToolStripButton("Написати", null, (s, e) => Compose()));
+        toolbar.Items.Add(new ToolStripButton("Відповісти", null, (s, e) => Reply()));
 
         messageList.Columns.Add("!", 28);
         messageList.Columns.Add("Від", 240);
@@ -390,6 +393,16 @@ public class MainForm : Form
         using var form = new ComposeForm(bus, account, initial);
         form.ShowDialog(this);
         LoadFolderTree();
+    }
+
+    private void Reply()
+    {
+        var account = RequireAccount();
+        if (account == null || currentMessage == null)
+            return;
+
+        var reply = EmailMessageBuilder.ReplyTo(currentMessage, account.Email).BuildDraft();
+        Compose(reply);
     }
 
     private void OpenDraft()

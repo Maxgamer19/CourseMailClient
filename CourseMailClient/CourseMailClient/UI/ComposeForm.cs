@@ -118,6 +118,8 @@ public class ComposeForm : Form
 
         if (message.Id != 0)
             Text = "Чернетка: " + (message.Subject == "" ? "(без теми)" : message.Subject);
+        else if (message.Subject.StartsWith("Re:"))
+            Text = "Відповідь: " + message.Subject;
     }
 
     private EmailMessageBuilder CollectBuilder()
