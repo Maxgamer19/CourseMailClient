@@ -10,6 +10,7 @@ public interface IMessageOrganizerService
 
     List<EmailMessage> GetMessages(int folderId);
     EmailMessage GetMessage(int messageId);
+    List<EmailMessage> Search(int accountId, string text);
 
     void MoveToFolder(int messageId, int folderId);
     void SetCategory(int messageId, string category);

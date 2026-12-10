@@ -26,10 +26,23 @@ public class MessageRepository
             .With("$folderId", folderId)
             .ExecuteReader();
 
-        var result = new List<EmailMessage>();
-        while (reader.Read())
-            result.Add(ReadHeader(reader));
-        return result;
+        return ReadHeaders(reader);
+    }
+
+    public List<EmailMessage> Search(int accountId, string text)
+    {
+        using var connection = db.OpenConnection();
+        using var reader = connection.Command($@"
+                SELECT {HeaderColumns} FROM Messages m
+                WHERE m.AccountId = $accountId
+                  AND (ulower(m.FromAddress) LIKE $pattern OR ulower(m.Subject) LIKE $pattern
+                       OR ulower(m.Body) LIKE $pattern)
+                ORDER BY m.Date DESC")
+            .With("$accountId", accountId)
+            .With("$pattern", "%" + text.ToLowerInvariant() + "%")
+            .ExecuteReader();
+
+        return ReadHeaders(reader);
     }
 
     public EmailMessage GetFull(int id)
@@ -205,6 +218,14 @@ public class MessageRepository
             .With("$isRead", message.IsRead ? 1 : 0)
             .With("$importance", (int)message.Importance)
             .With("$category", message.Category);
+    }
+
+    private static List<EmailMessage> ReadHeaders(SqliteDataReader reader)
+    {
+        var result = new List<EmailMessage>();
+        while (reader.Read())
+            result.Add(ReadHeader(reader));
+        return result;
     }
 
     private static EmailMessage ReadHeader(SqliteDataReader reader)

@@ -37,6 +37,8 @@ public class MessageOrganizerService : IMessageOrganizerService
 
     public EmailMessage GetMessage(int messageId) => messages.GetFull(messageId);
 
+    public List<EmailMessage> Search(int accountId, string text) => messages.Search(accountId, text.Trim());
+
     public void MoveToFolder(int messageId, int folderId) => messages.MoveToFolder(messageId, folderId);
 
     public void SetCategory(int messageId, string category) => messages.SetCategory(messageId, category?.Trim());

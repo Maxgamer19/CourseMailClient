@@ -38,6 +38,7 @@ public class MainForm : Form
     };
     private readonly ListBox attachmentList = new() { Dock = DockStyle.Fill };
     private readonly Panel attachmentPanel = new() { Dock = DockStyle.Bottom, Height = 80, Visible = false };
+    private readonly ToolStripTextBox searchBox = new() { Width = 200 };
     private readonly ToolStripButton fetchButton = new("Отримати пошту");
     private readonly Label statusLabel = new()
     {
@@ -110,6 +111,18 @@ public class MainForm : Form
         toolbar.Items.Add(new ToolStripButton("Написати", null, (s, e) => Compose()));
         toolbar.Items.Add(new ToolStripButton("Відповісти", null, (s, e) => Reply()));
         toolbar.Items.Add(new ToolStripButton("Видалити", null, (s, e) => DeleteSelected()));
+        toolbar.Items.Add(new ToolStripSeparator());
+        toolbar.Items.Add(new ToolStripLabel("Пошук:"));
+        toolbar.Items.Add(searchBox);
+        toolbar.Items.Add(new ToolStripButton("Знайти", null, (s, e) => Search()));
+        searchBox.KeyDown += (s, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                Search();
+            }
+        };
 
         messageList.Columns.Add("!", 28);
         messageList.Columns.Add("Від", 240);
@@ -540,6 +553,27 @@ public class MainForm : Form
         message.IsRead = false;
         ApplyItemStyle(messageList.SelectedItems[0], message);
         RefreshFolderCounters();
+    }
+
+    private void Search()
+    {
+        var account = RequireAccount();
+        if (account == null)
+            return;
+
+        var text = searchBox.Text.Trim();
+        if (text == "")
+        {
+            if (currentFolder != null)
+                LoadMessages(currentFolder);
+            return;
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        var results = organizer.Search(account.Id, text);
+        ShowMessageList(results);
+        stopwatch.Stop();
+        statusLabel.Text = $"Пошук «{text}»: знайдено {results.Count} за {stopwatch.ElapsedMilliseconds} мс";
     }
 
     private void CreateFolder()

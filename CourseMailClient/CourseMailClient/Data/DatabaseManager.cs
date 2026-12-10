@@ -30,6 +30,9 @@ public sealed class DatabaseManager
     {
         var connection = new SqliteConnection(connectionString);
         connection.Open();
+
+        // Вбудований LOWER у SQLite працює лише з латиницею, тому для пошуку кирилицею додаємо свою функцію
+        connection.CreateFunction("ulower", (string text) => text?.ToLowerInvariant());
         return connection;
     }
 
