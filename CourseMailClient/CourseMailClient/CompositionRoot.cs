@@ -15,6 +15,7 @@ public static class CompositionRoot
 
         var bus = new ServiceBus();
         bus.Register<IAccountService>(new AccountService(db, accountRepository, folderRepository));
+        bus.Register<IAutoConfigService>(new AutoConfigService());
         bus.Register<IMessageOrganizerService>(new MessageOrganizerService(folderRepository));
         return bus;
     }

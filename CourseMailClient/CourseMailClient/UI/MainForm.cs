@@ -7,6 +7,7 @@ namespace CourseMailClient.UI;
 public class MainForm : Form
 {
     private readonly IAccountService accountService;
+    private readonly IAutoConfigService autoConfig;
     private readonly IMessageOrganizerService organizer;
 
     private readonly TreeView folderTree = new() { Dock = DockStyle.Fill, HideSelection = false };
@@ -25,6 +26,7 @@ public class MainForm : Form
     public MainForm(ServiceBus bus)
     {
         accountService = bus.Resolve<IAccountService>();
+        autoConfig = bus.Resolve<IAutoConfigService>();
         organizer = bus.Resolve<IMessageOrganizerService>();
 
         Text = "CourseMailClient — поштовий клієнт";
@@ -115,7 +117,7 @@ public class MainForm : Form
 
     private void AddAccount()
     {
-        using var form = new AccountForm();
+        using var form = new AccountForm(autoConfig);
         if (form.ShowDialog(this) != DialogResult.OK)
             return;
 

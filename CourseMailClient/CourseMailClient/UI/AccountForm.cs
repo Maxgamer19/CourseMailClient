@@ -1,13 +1,17 @@
 using CourseMailClient.Models;
+using CourseMailClient.Services;
 
 namespace CourseMailClient.UI;
 
 public class AccountForm : Form
 {
+    private readonly IAutoConfigService autoConfig;
+
     private readonly TextBox emailBox = new() { Width = 260 };
     private readonly TextBox nameBox = new() { Width = 260 };
     private readonly TextBox signatureBox = new() { Width = 260, Height = 60, Multiline = true, ScrollBars = ScrollBars.Vertical };
     private readonly ComboBox protocolBox = new() { Width = 120, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly Label providerLabel = new() { AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = Color.DimGray };
     private readonly ErrorProvider errors = new();
 
     private readonly ServerRow imapRow = new("IMAP");
@@ -16,8 +20,10 @@ public class AccountForm : Form
 
     public Account Account { get; private set; }
 
-    public AccountForm()
+    public AccountForm(IAutoConfigService autoConfig)
     {
+        this.autoConfig = autoConfig;
+
         Text = "Новий обліковий запис";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
@@ -30,11 +36,18 @@ public class AccountForm : Form
         protocolBox.Items.AddRange(new object[] { MailProtocol.Imap, MailProtocol.Pop3 });
         protocolBox.SelectedIndex = 0;
 
+        var detectButton = new Button { Text = "Автоналаштування", AutoSize = true };
+        detectButton.Click += (s, e) => DetectProvider(showMessages: true);
+        emailBox.Leave += (s, e) => DetectProvider(showMessages: false);
+
         var main = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Dock = DockStyle.Fill };
-        AddRow(main, "Адреса e-mail:", emailBox);
+        AddRow(main, "Адреса e-mail:", emailBox, detectButton);
         AddRow(main, "Ім'я відправника:", nameBox);
         AddRow(main, "Підпис:", signatureBox);
         AddRow(main, "Отримувати через:", protocolBox);
+        main.Controls.Add(providerLabel, 0, main.RowCount);
+        main.SetColumnSpan(providerLabel, 3);
+        main.RowCount++;
 
         var servers = new GroupBox { Text = "Сервери", AutoSize = true, Dock = DockStyle.Fill };
         var serverTable = new TableLayoutPanel { ColumnCount = 4, AutoSize = true, Dock = DockStyle.Fill };
@@ -62,6 +75,39 @@ public class AccountForm : Form
         Controls.Add(main);
         AcceptButton = okButton;
         CancelButton = cancelButton;
+    }
+
+    private void DetectProvider(bool showMessages)
+    {
+        var email = emailBox.Text.Trim();
+        if (email == "")
+            return;
+
+        var profile = autoConfig.Detect(email);
+        if (profile == null)
+        {
+            providerLabel.Text = "Провайдер не відомий — введіть параметри серверів вручну.";
+            protocolBox.Items.Clear();
+            protocolBox.Items.AddRange(new object[] { MailProtocol.Imap, MailProtocol.Pop3 });
+            protocolBox.SelectedIndex = 0;
+            if (showMessages)
+                MessageBox.Show(this, "Для цього домену немає готових налаштувань. Введіть параметри серверів вручну.",
+                    "Автоналаштування", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        imapRow.Fill(profile.Imap);
+        pop3Row.Fill(profile.Pop3);
+        smtpRow.Fill(profile.Smtp);
+
+        protocolBox.Items.Clear();
+        foreach (var protocol in profile.SupportedProtocols)
+            protocolBox.Items.Add(protocol);
+        protocolBox.SelectedIndex = 0;
+
+        providerLabel.Text = $"Знайдено налаштування {profile.Name}. {profile.Note}";
+        if (nameBox.Text == "")
+            nameBox.Text = email.Split('@')[0];
     }
 
     private void OnSave(object sender, EventArgs e)
@@ -132,6 +178,13 @@ public class AccountForm : Form
             table.Controls.Add(host, 1, row);
             table.Controls.Add(port, 2, row);
             table.Controls.Add(security, 3, row);
+        }
+
+        public void Fill(ServerSettings settings)
+        {
+            host.Text = settings?.Host ?? "";
+            port.Value = settings?.Port ?? 0;
+            security.SelectedIndex = settings?.Security == SecurityMode.StartTls ? 1 : 0;
         }
 
         public ServerSettings Read()
