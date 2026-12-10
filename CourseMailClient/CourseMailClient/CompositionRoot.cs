@@ -1,5 +1,6 @@
 using CourseMailClient.Core;
 using CourseMailClient.Data;
+using CourseMailClient.Mail.Sending;
 using CourseMailClient.Services;
 
 namespace CourseMailClient;
@@ -20,6 +21,7 @@ public static class CompositionRoot
         bus.Register<IAccountService>(new AccountService(db, accountRepository, folderRepository));
         bus.Register<IAutoConfigService>(new AutoConfigService());
         bus.Register<IMailReceiveService>(new MailReceiveService(messageRepository, folderRepository, attachmentService));
+        bus.Register<IMailSendService>(new MailSendService(new SmtpMessageSender(), messageRepository, folderRepository));
         bus.Register<IAttachmentService>(attachmentService);
         bus.Register<IMessageOrganizerService>(new MessageOrganizerService(messageRepository, folderRepository));
         return bus;

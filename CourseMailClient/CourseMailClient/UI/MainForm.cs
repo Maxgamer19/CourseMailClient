@@ -10,6 +10,7 @@ namespace CourseMailClient.UI;
 
 public class MainForm : Form
 {
+    private readonly ServiceBus bus;
     private readonly IAccountService accountService;
     private readonly IAutoConfigService autoConfig;
     private readonly IMailReceiveService receiveService;
@@ -52,6 +53,7 @@ public class MainForm : Form
 
     public MainForm(ServiceBus bus)
     {
+        this.bus = bus;
         accountService = bus.Resolve<IAccountService>();
         autoConfig = bus.Resolve<IAutoConfigService>();
         receiveService = bus.Resolve<IMailReceiveService>();
@@ -89,11 +91,16 @@ public class MainForm : Form
         fileMenu.DropDownItems.Add("Новий обліковий запис...", null, (s, e) => AddAccount());
         fileMenu.DropDownItems.Add(new ToolStripSeparator());
         fileMenu.DropDownItems.Add("Вихід", null, (s, e) => Close());
-        menu.Items.Add(fileMenu);
+        var mailMenu = new ToolStripMenuItem("Лист");
+        mailMenu.DropDownItems.Add("Написати", null, (s, e) => Compose());
+
+        menu.Items.AddRange(new ToolStripItem[] { fileMenu, mailMenu });
 
         var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(4) };
         fetchButton.Click += async (s, e) => await FetchMail();
         toolbar.Items.Add(fetchButton);
+        toolbar.Items.Add(new ToolStripSeparator());
+        toolbar.Items.Add(new ToolStripButton("Написати", null, (s, e) => Compose()));
 
         messageList.Columns.Add("!", 28);
         messageList.Columns.Add("Від", 240);
@@ -371,6 +378,17 @@ public class MainForm : Form
         {
             fetchButton.Enabled = true;
         }
+    }
+
+    private void Compose()
+    {
+        var account = RequireAccount();
+        if (account == null)
+            return;
+
+        using var form = new ComposeForm(bus, account);
+        form.ShowDialog(this);
+        LoadFolderTree();
     }
 
     private void SaveAttachment()

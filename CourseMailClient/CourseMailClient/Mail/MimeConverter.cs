@@ -43,6 +43,28 @@ public static class MimeConverter
         return message;
     }
 
+    public static MimeMessage ToMime(EmailMessage message, Account account)
+    {
+        var mime = new MimeMessage();
+        mime.From.Add(new MailboxAddress(account.DisplayName, account.Email));
+
+        foreach (var address in message.To)
+            mime.To.Add(MailboxAddress.Parse(address));
+        foreach (var address in message.Cc)
+            mime.Cc.Add(MailboxAddress.Parse(address));
+
+        mime.Subject = message.Subject;
+
+        var body = new BodyBuilder();
+        if (message.IsHtml)
+            body.HtmlBody = message.Body;
+        else
+            body.TextBody = message.Body;
+
+        mime.Body = body.ToMessageBody();
+        return mime;
+    }
+
     private static bool IsFilePart(MimePart part)
     {
         if (part.IsAttachment)
