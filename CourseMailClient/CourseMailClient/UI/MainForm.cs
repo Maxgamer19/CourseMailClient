@@ -14,6 +14,7 @@ public class MainForm : Form
     private readonly IAutoConfigService autoConfig;
     private readonly IMailReceiveService receiveService;
     private readonly IMessageOrganizerService organizer;
+    private readonly IAttachmentService attachmentService;
 
     private readonly TreeView folderTree = new() { Dock = DockStyle.Fill, HideSelection = false };
     private readonly ListView messageList = new()
@@ -33,6 +34,8 @@ public class MainForm : Form
         IsWebBrowserContextMenuEnabled = false,
         AllowWebBrowserDrop = false
     };
+    private readonly ListBox attachmentList = new() { Dock = DockStyle.Fill };
+    private readonly Panel attachmentPanel = new() { Dock = DockStyle.Bottom, Height = 80, Visible = false };
     private readonly ToolStripButton fetchButton = new("Отримати пошту");
     private readonly Label statusLabel = new()
     {
@@ -53,6 +56,7 @@ public class MainForm : Form
         autoConfig = bus.Resolve<IAutoConfigService>();
         receiveService = bus.Resolve<IMailReceiveService>();
         organizer = bus.Resolve<IMessageOrganizerService>();
+        attachmentService = bus.Resolve<IAttachmentService>();
 
         Text = "CourseMailClient — поштовий клієнт";
         Size = new Size(1200, 760);
@@ -95,14 +99,23 @@ public class MainForm : Form
         messageList.Columns.Add("Від", 240);
         messageList.Columns.Add("Тема", 380);
         messageList.Columns.Add("Дата", 120);
+        messageList.Columns.Add("Вкл.", 45);
         messageList.SelectedIndexChanged += (s, e) => ShowSelectedMessage();
 
         folderTree.AfterSelect += OnFolderSelected;
+
+        var saveAttachmentButton = new Button { Text = "Зберегти...", Dock = DockStyle.Right, Width = 100 };
+        saveAttachmentButton.Click += (s, e) => SaveAttachment();
+        attachmentList.DoubleClick += (s, e) => OpenAttachment();
+        attachmentPanel.Controls.Add(attachmentList);
+        attachmentPanel.Controls.Add(saveAttachmentButton);
+        attachmentPanel.Controls.Add(new Label { Text = "Вкладення (подвійний клік — відкрити):", Dock = DockStyle.Top, Height = 18 });
 
         previewBrowser.Navigating += OnPreviewNavigating;
 
         var previewPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
         previewPanel.Controls.Add(previewBrowser);
+        previewPanel.Controls.Add(attachmentPanel);
         previewPanel.Controls.Add(infoLabel);
         previewPanel.Controls.Add(subjectLabel);
 
@@ -212,6 +225,7 @@ public class MainForm : Form
             item.SubItems.Add(message.From);
             item.SubItems.Add(message.Subject == "" ? "(без теми)" : message.Subject);
             item.SubItems.Add(message.Date.ToString("dd.MM.yyyy HH:mm"));
+            item.SubItems.Add(message.AttachmentCount > 0 ? message.AttachmentCount.ToString() : "");
             item.Font = message.IsRead ? messageList.Font : boldFont;
             messageList.Items.Add(item);
         }
@@ -239,6 +253,11 @@ public class MainForm : Form
                          $"\r\nДата: {currentMessage.Date:dd.MM.yyyy HH:mm}";
 
         previewBrowser.DocumentText = BuildPreviewHtml(currentMessage);
+
+        attachmentList.Items.Clear();
+        foreach (var attachment in currentMessage.Attachments)
+            attachmentList.Items.Add(attachment);
+        attachmentPanel.Visible = currentMessage.Attachments.Count > 0;
 
         if (!header.IsRead)
         {
@@ -279,6 +298,8 @@ public class MainForm : Form
         subjectLabel.Text = "";
         infoLabel.Text = "";
         previewBrowser.DocumentText = "<html><body style=\"background:#ffffff\"></body></html>";
+        attachmentList.Items.Clear();
+        attachmentPanel.Visible = false;
     }
 
     private string AskPassword(Account account)
@@ -350,5 +371,35 @@ public class MainForm : Form
         {
             fetchButton.Enabled = true;
         }
+    }
+
+    private void SaveAttachment()
+    {
+        if (attachmentList.SelectedItem is not AttachmentInfo attachment)
+        {
+            if (attachmentList.Items.Count == 0)
+                return;
+            attachment = (AttachmentInfo)attachmentList.Items[0];
+        }
+
+        using var dialog = new FolderBrowserDialog { Description = "Куди зберегти вкладення?" };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        try
+        {
+            var path = attachmentService.SaveToDisk(attachment, dialog.SelectedPath);
+            statusLabel.Text = "Збережено: " + path;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Помилка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void OpenAttachment()
+    {
+        if (attachmentList.SelectedItem is AttachmentInfo attachment && File.Exists(attachment.FilePath))
+            Process.Start(new ProcessStartInfo(attachment.FilePath) { UseShellExecute = true });
     }
 }

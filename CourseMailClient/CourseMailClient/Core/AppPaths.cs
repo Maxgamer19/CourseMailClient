@@ -6,4 +6,5 @@ public static class AppPaths
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CourseMailClient");
 
     public static string DatabaseFile => Path.Combine(DataDir, "mailclient.db");
+    public static string AttachmentsDir => Path.Combine(DataDir, "Attachments");
 }

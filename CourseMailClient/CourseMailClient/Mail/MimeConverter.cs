@@ -1,4 +1,5 @@
 using CourseMailClient.Models;
+using CourseMailClient.Services;
 using MailKit.Security;
 using MimeKit;
 
@@ -6,7 +7,7 @@ namespace CourseMailClient.Mail;
 
 public static class MimeConverter
 {
-    public static EmailMessage FromMime(MimeMessage mime)
+    public static EmailMessage FromMime(MimeMessage mime, IAttachmentService attachments)
     {
         var message = new EmailMessage
         {
@@ -28,7 +29,26 @@ public static class MimeConverter
             message.Body = mime.TextBody ?? "";
         }
 
+        // Беремо і звичайні вкладення, і картинки, вставлені прямо в текст листа (inline)
+        foreach (var part in mime.BodyParts.OfType<MimePart>().Where(IsFilePart))
+        {
+            var attachment = attachments.SaveIncoming(part);
+            message.Attachments.Add(attachment);
+
+            // Вбудована картинка в HTML посилається на неї як cid:..., підставляємо шлях до збереженого файлу
+            if (message.IsHtml && !string.IsNullOrEmpty(part.ContentId))
+                message.Body = message.Body.Replace("cid:" + part.ContentId, new Uri(attachment.FilePath).AbsoluteUri);
+        }
+
         return message;
+    }
+
+    private static bool IsFilePart(MimePart part)
+    {
+        if (part.IsAttachment)
+            return true;
+
+        return part is not TextPart && !string.IsNullOrEmpty(part.FileName);
     }
 
     public static SecureSocketOptions ToSocketOptions(this SecurityMode security)

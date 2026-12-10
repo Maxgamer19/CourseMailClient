@@ -16,4 +16,11 @@ public class EmailMessage
     public DateTime Date { get; set; } = DateTime.Now;
 
     public bool IsRead { get; set; }
+
+    public List<AttachmentInfo> Attachments { get; set; } = new();
+
+    // Заповнюється, коли зі списку листів читаються лише заголовки без вкладень
+    public int AttachmentCount { get; set; }
+
+    public bool HasAttachments => Attachments.Count > 0 || AttachmentCount > 0;
 }

@@ -1,5 +1,6 @@
 using CourseMailClient.Data;
 using CourseMailClient.Models;
+using CourseMailClient.Services;
 using MailKit;
 using MailKit.Net.Imap;
 using MimeKit;
@@ -11,8 +12,8 @@ public class ImapMailReceiver : MailReceiver
     private readonly ImapClient client = new();
     private string host = "";
 
-    public ImapMailReceiver(MessageRepository messages, FolderRepository folders)
-        : base(messages, folders)
+    public ImapMailReceiver(MessageRepository messages, FolderRepository folders, IAttachmentService attachments)
+        : base(messages, folders, attachments)
     {
     }
 

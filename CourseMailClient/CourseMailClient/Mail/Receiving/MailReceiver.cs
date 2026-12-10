@@ -1,5 +1,6 @@
 using CourseMailClient.Data;
 using CourseMailClient.Models;
+using CourseMailClient.Services;
 using MailKit.Security;
 using MimeKit;
 
@@ -18,11 +19,13 @@ public abstract class MailReceiver
 
     private readonly MessageRepository messages;
     private readonly FolderRepository folders;
+    private readonly IAttachmentService attachments;
 
-    protected MailReceiver(MessageRepository messages, FolderRepository folders)
+    protected MailReceiver(MessageRepository messages, FolderRepository folders, IAttachmentService attachments)
     {
         this.messages = messages;
         this.folders = folders;
+        this.attachments = attachments;
     }
 
     // Шаблонний метод: порядок кроків однаковий для IMAP і POP3
@@ -72,7 +75,7 @@ public abstract class MailReceiver
 
     private void SaveMessage(Account account, Folder inbox, MimeMessage mime, string messageId)
     {
-        var message = MimeConverter.FromMime(mime);
+        var message = MimeConverter.FromMime(mime, attachments);
         message.AccountId = account.Id;
         message.FolderId = inbox.Id;
         message.MessageId = messageId;

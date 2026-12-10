@@ -1,5 +1,6 @@
 using CourseMailClient.Data;
 using CourseMailClient.Models;
+using CourseMailClient.Services;
 using MailKit.Net.Pop3;
 using MimeKit;
 
@@ -10,8 +11,8 @@ public class Pop3MailReceiver : MailReceiver
     private readonly Pop3Client client = new();
     private string host = "";
 
-    public Pop3MailReceiver(MessageRepository messages, FolderRepository folders)
-        : base(messages, folders)
+    public Pop3MailReceiver(MessageRepository messages, FolderRepository folders, IAttachmentService attachments)
+        : base(messages, folders, attachments)
     {
     }
 

@@ -7,7 +7,8 @@ public class MessageRepository
 {
     private const string HeaderColumns = @"
         m.Id, m.AccountId, m.FolderId, m.MessageId, m.FromAddress, m.Subject, m.Date,
-        m.IsRead, m.IsHtml";
+        m.IsRead, m.IsHtml,
+        (SELECT COUNT(*) FROM Attachments a WHERE a.MessageDbId = m.Id) AS AttachmentCount";
 
     private readonly DatabaseManager db;
 
@@ -16,7 +17,7 @@ public class MessageRepository
         this.db = db;
     }
 
-    // Для списку беремо тільки заголовки: тіло підвантажується, коли лист відкривають
+    // Для списку беремо тільки заголовки: тіло і вкладення підвантажуються, коли лист відкривають
     public List<EmailMessage> GetHeaders(int folderId)
     {
         using var connection = db.OpenConnection();
@@ -57,6 +58,7 @@ public class MessageRepository
             }
         }
 
+        message.Attachments = GetAttachments(connection, id);
         return message;
     }
 
@@ -77,7 +79,7 @@ public class MessageRepository
         return db.RunInTransaction((connection, transaction) => Save(message, connection, transaction));
     }
 
-    // Лист і його одержувачі записуються разом в одній транзакції
+    // Лист, одержувачі та вкладення записуються разом в одній транзакції
     public int Save(EmailMessage message, SqliteConnection connection, SqliteTransaction transaction)
     {
         var insert = connection.Command(@"
@@ -99,6 +101,19 @@ public class MessageRepository
             InsertRecipient(connection, transaction, message.Id, address, "To");
         foreach (var address in message.Cc)
             InsertRecipient(connection, transaction, message.Id, address, "Cc");
+
+        foreach (var attachment in message.Attachments)
+        {
+            attachment.Id = connection.Command(@"
+                    INSERT INTO Attachments (MessageDbId, FileName, ContentType, Size, FilePath)
+                    VALUES ($messageId, $name, $type, $size, $path)", transaction)
+                .With("$messageId", message.Id)
+                .With("$name", attachment.FileName)
+                .With("$type", attachment.ContentType)
+                .With("$size", attachment.Size)
+                .With("$path", attachment.FilePath)
+                .InsertAndGetId();
+        }
 
         return message.Id;
     }
@@ -126,6 +141,27 @@ public class MessageRepository
             .ExecuteNonQuery();
     }
 
+    private static List<AttachmentInfo> GetAttachments(SqliteConnection connection, int messageId)
+    {
+        using var reader = connection.Command("SELECT * FROM Attachments WHERE MessageDbId = $id ORDER BY Id")
+            .With("$id", messageId)
+            .ExecuteReader();
+
+        var result = new List<AttachmentInfo>();
+        while (reader.Read())
+        {
+            result.Add(new AttachmentInfo
+            {
+                Id = reader.GetInt32(reader.GetOrdinal("Id")),
+                FileName = reader.GetStringOrEmpty("FileName"),
+                ContentType = reader.GetStringOrEmpty("ContentType"),
+                Size = reader.GetInt64(reader.GetOrdinal("Size")),
+                FilePath = reader.GetStringOrEmpty("FilePath")
+            });
+        }
+        return result;
+    }
+
     private static EmailMessage ReadHeader(SqliteDataReader reader)
     {
         return new EmailMessage
@@ -138,7 +174,8 @@ public class MessageRepository
             Subject = reader.GetStringOrEmpty("Subject"),
             Date = SqliteExtensions.FromDbDate(reader.GetStringOrEmpty("Date")),
             IsRead = reader.GetIntOrZero("IsRead") == 1,
-            IsHtml = reader.GetIntOrZero("IsHtml") == 1
+            IsHtml = reader.GetIntOrZero("IsHtml") == 1,
+            AttachmentCount = reader.GetIntOrZero("AttachmentCount")
         };
     }
 }

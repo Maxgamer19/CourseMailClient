@@ -111,6 +111,16 @@ CREATE TABLE IF NOT EXISTS Recipients (
     Kind        TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS Attachments (
+    Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    MessageDbId INTEGER NOT NULL REFERENCES Messages(Id) ON DELETE CASCADE,
+    FileName    TEXT NOT NULL,
+    ContentType TEXT NOT NULL,
+    Size        INTEGER NOT NULL,
+    FilePath    TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS IX_Messages_MessageId ON Messages(AccountId, MessageId);
+CREATE INDEX IF NOT EXISTS IX_Attachments_Message ON Attachments(MessageDbId);
 ";
 }

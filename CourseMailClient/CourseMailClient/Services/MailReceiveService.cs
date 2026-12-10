@@ -8,11 +8,13 @@ public class MailReceiveService : IMailReceiveService
 {
     private readonly MessageRepository messages;
     private readonly FolderRepository folders;
+    private readonly IAttachmentService attachments;
 
-    public MailReceiveService(MessageRepository messages, FolderRepository folders)
+    public MailReceiveService(MessageRepository messages, FolderRepository folders, IAttachmentService attachments)
     {
         this.messages = messages;
         this.folders = folders;
+        this.attachments = attachments;
     }
 
     public Task<int> FetchAsync(Account account, string password)
@@ -26,11 +28,11 @@ public class MailReceiveService : IMailReceiveService
         {
             if (account.Imap.IsEmpty)
                 throw new InvalidOperationException("Для облікового запису не налаштовано IMAP-сервер.");
-            return new ImapMailReceiver(messages, folders);
+            return new ImapMailReceiver(messages, folders, attachments);
         }
 
         if (account.Pop3.IsEmpty)
             throw new InvalidOperationException("Для облікового запису не налаштовано POP3-сервер.");
-        return new Pop3MailReceiver(messages, folders);
+        return new Pop3MailReceiver(messages, folders, attachments);
     }
 }
