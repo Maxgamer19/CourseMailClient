@@ -58,4 +58,29 @@ public class MessageOrganizerService : IMessageOrganizerService
         var deletedAttachments = messages.Delete(messageId);
         attachments.DeleteFiles(deletedAttachments);
     }
+
+    // Окрема папка з великою кількістю листів для перевірки швидкодії списку
+    public Folder CreatePerformanceTestFolder(int accountId, int messageCount)
+    {
+        const string name = "Тест продуктивності";
+        var folder = folders.FindByName(accountId, name) ?? CreateFolder(accountId, name);
+
+        var random = new Random();
+        var testMessages = Enumerable.Range(1, messageCount).Select(i => new EmailMessage
+        {
+            AccountId = accountId,
+            FolderId = folder.Id,
+            MessageId = $"test-{Guid.NewGuid():N}@local",
+            From = $"Тестовий відправник {i % 25} <sender{i % 25}@example.com>",
+            To = new List<string> { "me@example.com" },
+            Subject = $"Тестовий лист №{i}",
+            Body = "Текст тестового листа для перевірки швидкодії.",
+            Date = DateTime.Now.AddMinutes(-i * 7),
+            IsRead = random.Next(3) != 0,
+            Importance = (Importance)random.Next(3)
+        });
+
+        messages.SaveMany(testMessages);
+        return folder;
+    }
 }

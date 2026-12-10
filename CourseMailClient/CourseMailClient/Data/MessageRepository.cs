@@ -162,6 +162,15 @@ public class MessageRepository
         return message.Id;
     }
 
+    public void SaveMany(IEnumerable<EmailMessage> messages)
+    {
+        db.RunInTransaction((connection, transaction) =>
+        {
+            foreach (var message in messages)
+                Save(message, connection, transaction);
+        });
+    }
+
     public void UpdateOrganization(EmailMessage message)
     {
         db.RunInTransaction((connection, transaction) =>

@@ -102,6 +102,8 @@ public class MainForm : Form
         var toolsMenu = new ToolStripMenuItem("Сервіс");
         toolsMenu.DropDownItems.Add("Правила сортування...", null, (s, e) => OpenRules());
         toolsMenu.DropDownItems.Add("Нова папка...", null, (s, e) => CreateFolder());
+        toolsMenu.DropDownItems.Add(new ToolStripSeparator());
+        toolsMenu.DropDownItems.Add("Тест продуктивності (1000 листів)", null, (s, e) => RunPerformanceTest());
 
         menu.Items.AddRange(new ToolStripItem[] { fileMenu, mailMenu, toolsMenu });
 
@@ -609,6 +611,22 @@ public class MainForm : Form
         using var form = new RulesForm(bus, account);
         form.ShowDialog(this);
         LoadFolderTree();
+    }
+
+    private void RunPerformanceTest()
+    {
+        var account = RequireAccount();
+        if (account == null)
+            return;
+
+        var answer = MessageBox.Show(this,
+            "Буде створено папку «Тест продуктивності» з 1000 тестових листів. Продовжити?",
+            "Тест продуктивності", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer != DialogResult.Yes)
+            return;
+
+        var folder = organizer.CreatePerformanceTestFolder(account.Id, 1000);
+        LoadFolderTree(folder.Id);
     }
 
     private void SaveAttachment()

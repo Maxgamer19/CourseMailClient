@@ -38,6 +38,7 @@ public sealed class DatabaseManager
 
     public T RunInTransaction<T>(Func<SqliteConnection, SqliteTransaction, T> work)
     {
+        // Записи йдуть по черзі, щоб фонове отримання пошти і дії користувача не заважали одне одному
         lock (writeLock)
         {
             using var connection = OpenConnection();
@@ -129,7 +130,9 @@ CREATE TABLE IF NOT EXISTS Rules (
     IsEnabled INTEGER NOT NULL DEFAULT 1
 );
 
+CREATE INDEX IF NOT EXISTS IX_Messages_Folder_Date ON Messages(FolderId, Date DESC);
 CREATE INDEX IF NOT EXISTS IX_Messages_MessageId ON Messages(AccountId, MessageId);
+CREATE INDEX IF NOT EXISTS IX_Recipients_Message ON Recipients(MessageDbId);
 CREATE INDEX IF NOT EXISTS IX_Attachments_Message ON Attachments(MessageDbId);
 ";
 }

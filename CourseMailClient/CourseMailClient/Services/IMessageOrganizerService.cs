@@ -19,4 +19,6 @@ public interface IMessageOrganizerService
 
     void MoveToTrash(EmailMessage message);
     void DeletePermanently(int messageId);
+
+    Folder CreatePerformanceTestFolder(int accountId, int messageCount);
 }
