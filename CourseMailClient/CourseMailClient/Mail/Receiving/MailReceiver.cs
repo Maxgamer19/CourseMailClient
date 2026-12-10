@@ -25,7 +25,7 @@ public abstract class MailReceiver
         this.folders = folders;
     }
 
-    // Шаблонний метод: порядок кроків однаковий для будь-якого протоколу
+    // Шаблонний метод: порядок кроків однаковий для IMAP і POP3
     public async Task<int> FetchMessagesAsync(Account account, string password)
     {
         var inbox = folders.GetByType(account.Id, FolderType.Inbox);

@@ -22,11 +22,15 @@ public class MailReceiveService : IMailReceiveService
 
     private MailReceiver CreateReceiver(Account account)
     {
-        if (account.IncomingProtocol != MailProtocol.Imap)
-            throw new InvalidOperationException("Отримання через POP3 поки не підтримується.");
-        if (account.Imap.IsEmpty)
-            throw new InvalidOperationException("Для облікового запису не налаштовано IMAP-сервер.");
+        if (account.IncomingProtocol == MailProtocol.Imap)
+        {
+            if (account.Imap.IsEmpty)
+                throw new InvalidOperationException("Для облікового запису не налаштовано IMAP-сервер.");
+            return new ImapMailReceiver(messages, folders);
+        }
 
-        return new ImapMailReceiver(messages, folders);
+        if (account.Pop3.IsEmpty)
+            throw new InvalidOperationException("Для облікового запису не налаштовано POP3-сервер.");
+        return new Pop3MailReceiver(messages, folders);
     }
 }
